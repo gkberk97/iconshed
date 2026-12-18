@@ -1,0 +1,11 @@
+# CLAUDE.md
+
+@AGENTS.md
+
+## Claude Code specifics
+
+- Read `docs/design.md` and the current card in `docs/sprints/` before changing code.
+- Use Context7 for library documentation; say which docs you checked when you rely on them.
+- For changes touching more than three files, outline the plan first and wait for approval.
+- Run `composer test`, `composer lint` and `vendor/bin/pint --test` before declaring a task done, and report their results.
+- End each working session with a short report in Turkish: what changed, test results, decisions made, open questions.
