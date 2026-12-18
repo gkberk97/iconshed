@@ -1,0 +1,52 @@
+{
+    "name": "gkberk97/iconshed",
+    "description": "Use any Iconify icon in Laravel, ship only the ones you use.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "icons", "svg", "iconify", "blade", "blade-icons", "filament"],
+    "homepage": "https://github.com/gkberk97/iconshed",
+    "authors": [
+        {
+            "name": "Gokberk Pelit",
+            "homepage": "https://github.com/gkberk97"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "blade-ui-kit/blade-icons": "^1.8",
+        "illuminate/support": "^12.0 || ^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.1",
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Iconshed\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Iconshed\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Iconshed\\Laravel\\IconshedServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "format": "pint",
+        "lint": "phpstan analyse"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

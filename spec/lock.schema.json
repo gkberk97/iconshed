@@ -1,0 +1,74 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "iconshed lock file",
+    "description": "Schema of icons.lock.json. Shared by the PHP package and the future Rust crate.",
+    "type": "object",
+    "required": ["version", "source", "sets", "icons"],
+    "additionalProperties": false,
+    "properties": {
+        "version": {
+            "description": "Lock file format version. Bumped on every format change.",
+            "const": 1
+        },
+        "source": {
+            "description": "Where the icons came from.",
+            "const": "iconify"
+        },
+        "sets": {
+            "description": "Icon sets in use, keyed by blade-icons set name.",
+            "type": "object",
+            "additionalProperties": { "$ref": "#/$defs/set" }
+        },
+        "icons": {
+            "description": "Icons written by iconshed, keyed by blade-icons name. Pruning only ever considers these.",
+            "type": "object",
+            "additionalProperties": { "$ref": "#/$defs/icon" }
+        }
+    },
+    "$defs": {
+        "set": {
+            "type": "object",
+            "required": ["iconify", "version", "license"],
+            "additionalProperties": false,
+            "properties": {
+                "iconify": {
+                    "description": "Iconify set prefix.",
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                "version": { "type": "string", "minLength": 1 },
+                "license": {
+                    "description": "SPDX license identifier.",
+                    "type": "string",
+                    "minLength": 1
+                }
+            }
+        },
+        "icon": {
+            "type": "object",
+            "required": ["file", "iconify", "sha256", "reason"],
+            "additionalProperties": false,
+            "properties": {
+                "file": {
+                    "description": "SVG path relative to the project root, with forward slashes on every platform.",
+                    "type": "string",
+                    "pattern": "^[^\\\\]+\\.svg$"
+                },
+                "iconify": {
+                    "description": "Iconify name as set:icon.",
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                "sha256": {
+                    "description": "Hash of the file as written. A mismatch means it was edited by hand.",
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "reason": {
+                    "description": "Why the icon is kept.",
+                    "enum": ["scanned", "allowlist", "annotation"]
+                }
+            }
+        }
+    }
+}
