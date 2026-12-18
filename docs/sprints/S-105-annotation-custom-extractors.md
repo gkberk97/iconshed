@@ -1,0 +1,31 @@
+# S-105: `Annotation` and `Custom` extractors
+
+**Goal:** let developers declare icons the scan cannot see, and support projects with their own icon helpers (14% of those measured).
+
+## Scope
+
+- `Annotation`: `{{-- icons: lucide:sun lucide:moon --}}` in Blade and `// icons: ...` in PHP. The syntax is documented in `spec/`, since the Rust crate shares it.
+- `Custom`: patterns from config, for example `@icon('lock')`, with the files they apply to.
+- Results record where they came from, so the lock file can store the reason `annotation`.
+- Out of scope: the `keep` list, which is read from config and not scanned.
+
+## Acceptance criteria
+
+- One annotation can list several icons, separated by whitespace; each gets its own result.
+- An invalid name in an annotation is a warning with file and line.
+- An invalid custom pattern fails with a message naming the config key, before the scan starts.
+- A custom call with a variable argument is reported as dynamic.
+
+## Tests
+
+Unit tests: one and several icons, multi-line Blade comment, `#` and `/* */` comments, ordinary comments containing the word "icons", custom pattern with and without a prefix, invalid pattern.
+
+## Dependencies
+
+S-101.
+
+## Open questions
+
+- Custom pattern format: a full regular expression, or a simple form such as `@icon(*)`? Proposal: the simple form. It is safer, because a badly written expression cannot hang the scan.
+- Config key name and shape; the design leaves the format of the config file open.
+- Are `#` and `/* */` comments allowed as annotations? The design shows only `//`.
