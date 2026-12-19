@@ -21,7 +21,7 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         php: ['8.2', '8.3', '8.4']
-        laravel: ['12', '13']
+        laravel: ['11', '12', '13']
         stability: [prefer-lowest, prefer-stable]
         exclude:
           # Laravel 13 requires PHP 8.3+.
@@ -43,6 +43,9 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: fileinfo, mbstring, pdo_sqlite
           coverage: none
+      # Laravel 11 has no release without known advisories, so Composer refuses to install it (ADR-0003).
+      - if: matrix.laravel == '11'
+        run: composer config audit.block-insecure false
       - run: composer require "illuminate/support:${{ matrix.laravel }}.*" --no-update --no-interaction
       - run: composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
       - run: composer test

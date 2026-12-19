@@ -1,6 +1,6 @@
 # ADR-0001: Support Laravel 12 and later
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0003](0003-support-laravel-11.md)
 - **Date:** 2026-12-18
 - **Affects:** `docs/design.md`, "Desteklenecek sürümler" and the CI matrix (both said Laravel 11-13, updated on 2026-12-19)
 
