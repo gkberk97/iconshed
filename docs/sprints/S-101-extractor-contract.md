@@ -12,6 +12,7 @@
 ## Acceptance criteria
 
 - An unreadable or malformed file becomes a warning with its path; the scan continues.
+- A configured path that does not exist becomes a warning; the scan continues.
 - A file without icons yields an empty result, not an error (Unicon regression).
 - Reported paths are relative to the project root with forward slashes on every platform.
 - Results have a stable order, so repeated scans are identical.
@@ -27,4 +28,4 @@ None.
 
 ## Open questions
 
-- Should a configured path that does not exist be a warning or be ignored? Proposal: warning.
+None. Decided on 2026-12-19: a configured path that does not exist is a warning.
