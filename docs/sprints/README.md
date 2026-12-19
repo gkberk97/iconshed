@@ -22,3 +22,8 @@ Suggested order: S-101, S-103, S-102, S-104, S-105. S-106 and the selection part
 ## Not covered by any card
 
 The per-set mapping from blade-icons names to Iconify names (`heroicon-o-home` to `heroicons:home`) is needed by the downloader. It is proposed for the commands phase; S-103 only creates the prefix data.
+
+Two questions for the commands phase, found while reviewing S-101:
+
+- **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon. The design has no rule for this. Proposal: `--prune` refuses while such warnings exist, and `ScanWarning` gets a kind that marks them.
+- **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?

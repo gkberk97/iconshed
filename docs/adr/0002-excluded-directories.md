@@ -14,7 +14,7 @@ The design excluded `vendor/`, `node_modules/` and `storage/` without saying at 
 - A `vendor/` directory deeper in the tree is excluded only if it contains `autoload.php`, which marks a Composer install.
 - `node_modules/` is excluded at any depth.
 
-Configuring a path inside an excluded directory gives a warning.
+Configuring a path inside an excluded directory gives a warning. Names are compared case-sensitively on every platform: scanning too much is safe, missing a file is not.
 
 ## Alternatives
 
