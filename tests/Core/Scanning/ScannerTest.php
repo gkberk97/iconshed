@@ -104,6 +104,20 @@ final class ScannerTest extends TestCase
         $this->assertSame(2, $result->warnings[1]->line);
     }
 
+    public function test_sorts_warnings_by_file_line_and_message(): void
+    {
+        $this->project->write('app/b.php', 'warn:first');
+        $this->project->write('app/a.php', "\nwarn:zap warn:bell\nwarn:alarm \xF0");
+
+        $this->assertSame(
+            [['app/a.php', null], ['app/a.php', 'bell'], ['app/a.php', 'zap'], ['app/a.php', 'alarm'], ['app/b.php', 'first']],
+            array_map(
+                static fn (ScanWarning $warning): array => [$warning->file, $warning->line === null ? null : $warning->message],
+                $this->scan()->warnings,
+            ),
+        );
+    }
+
     /**
      * @param  list<string>  $paths
      */

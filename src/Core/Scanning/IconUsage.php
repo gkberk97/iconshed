@@ -8,8 +8,9 @@ use InvalidArgumentException;
 
 final readonly class IconUsage
 {
+    public UsageKind $kind;
+
     private function __construct(
-        public UsageKind $kind,
         public ?string $name,
         public ?string $expression,
         public string $file,
@@ -22,11 +23,13 @@ final readonly class IconUsage
         if ($line < 1) {
             throw new InvalidArgumentException("Line numbers start at 1, got {$line}.");
         }
+
+        $this->kind = $name === null ? UsageKind::Dynamic : UsageKind::Exact;
     }
 
     public static function exact(string $name, string $file, int $line): self
     {
-        return new self(UsageKind::Exact, $name, null, $file, $line);
+        return new self($name, null, $file, $line);
     }
 
     /**
@@ -34,6 +37,6 @@ final readonly class IconUsage
      */
     public static function dynamic(string $expression, string $file, int $line): self
     {
-        return new self(UsageKind::Dynamic, null, $expression, $file, $line);
+        return new self(null, $expression, $file, $line);
     }
 }

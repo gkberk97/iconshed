@@ -7,7 +7,7 @@ namespace Iconshed\Core\Scanning;
 final readonly class ScanWarning
 {
     /**
-     * @param  string  $file  Path relative to the project root.
+     * @param  string  $file  Path relative to the project root, or the configured path as written when it is not usable.
      */
     public function __construct(
         public string $file,

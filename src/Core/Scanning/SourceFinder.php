@@ -40,6 +40,10 @@ final readonly class SourceFinder
         $path = str_replace('\\', '/', $configuredPath);
         $segments = array_values(array_diff(explode('/', $path), ['', '.']));
 
+        if (trim($path) === '') {
+            return $this->warn($configuredPath, 'The configured path is empty; use "." for the project root.');
+        }
+
         if (preg_match('~^(/|[A-Za-z]:)~', $path) === 1 || in_array('..', $segments, true)) {
             return $this->warn($configuredPath, 'The configured path must be relative and inside the project.');
         }
@@ -61,7 +65,7 @@ final readonly class SourceFinder
         return match (true) {
             is_file($root.'/'.$current) => new FoundSources([$current], []),
             is_dir($root.'/'.$current) => $this->walk($root, $current),
-            default => $this->warn($current, 'The configured path does not exist.'),
+            default => $this->warn($current, 'The configured path does not exist or is not a regular file or directory.'),
         };
     }
 
@@ -80,7 +84,7 @@ final readonly class SourceFinder
         foreach (array_diff($entries, ['.', '..']) as $entry) {
             $path = $this->join($directory, $entry);
 
-            if (! is_dir($root.'/'.$path)) {
+            if (is_file($root.'/'.$path)) {
                 $files[] = $path;
 
                 continue;
@@ -90,9 +94,12 @@ final readonly class SourceFinder
                 continue;
             }
 
-            $found = $this->isLinkedDirectory($root, $path)
-                ? $this->warnAboutLink($path)
-                : $this->walk($root, $path);
+            $found = match (true) {
+                $this->isLinkedDirectory($root, $path) => $this->warnAboutLink($path),
+                is_dir($root.'/'.$path) => $this->walk($root, $path),
+                // No access to the entry, a broken link, or a pipe that would block the scan.
+                default => $this->warn($path, 'This is not a readable file or directory and was skipped.'),
+            };
 
             array_push($files, ...$found->files);
             array_push($warnings, ...$found->warnings);

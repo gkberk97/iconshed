@@ -38,6 +38,13 @@ final class IconUsageTest extends TestCase
         IconUsage::exact('', 'app/Menu.php', 1);
     }
 
+    public function test_rejects_empty_expression(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        IconUsage::dynamic('', 'app/Menu.php', 1);
+    }
+
     public function test_rejects_line_below_one(): void
     {
         $this->expectException(InvalidArgumentException::class);
