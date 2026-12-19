@@ -2,11 +2,11 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-18
-- **Affects:** `docs/design.md`, "Desteklenecek sürümler" and the CI matrix (both say Laravel 11-13)
+- **Affects:** `docs/design.md`, "Desteklenecek sürümler" and the CI matrix (both said Laravel 11-13, updated on 2026-12-19)
 
 ## Context
 
-The design document targets Laravel 11-13 and leaves the lower bound as an open decision. Checked on 2026-12-18:
+The design document targeted Laravel 11-13 and left the lower bound as an open decision. Checked on 2026-12-18:
 
 - Security support for Laravel 11 ended on 2026-03-12 ([Laravel release table](https://laravel.com/docs/13.x/releases)).
 - Every Laravel 11 release is affected by published advisories that are fixed only in 12 and 13. Composer 2.9 refuses to install them by default, so every Laravel 11 job in the CI matrix failed to resolve.
