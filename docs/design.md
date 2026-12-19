@@ -155,7 +155,7 @@ Fark adımı iki yola ayrılır: `sync` eksikleri indirip yazar, `check` yalnız
 | `Custom` | Config’te tanımlanan kalıp, örneğin `@icon('lock')` | Config’te belirtilen |
 | `Annotation` | `{{-- icons: lucide:sun lucide:moon --}}` veya `// icons: ...` | Tümü |
 
-**Taranacak yerler:** Varsayılan `app/`, `resources/views/`, `routes/` ve `config/`. `Modules/` veya `packages/` gibi ek klasörler config’ten eklenir; `vendor/`, `node_modules/` ve `storage/` her zaman dışarıda kalır.
+**Taranacak yerler:** Varsayılan `app/`, `resources/views/`, `routes/` ve `config/`. `Modules/` veya `packages/` gibi ek klasörler config’ten eklenir; kökteki `vendor/` ve `storage/` ile her derinlikteki `node_modules/` her zaman dışarıda kalır; ayrıntı [ADR-0002](adr/0002-excluded-directories.md)’de.
 
 **Bilinen önekler:** Hangi dizenin ikon olduğu, projede kurulu setlerin öneklerinden bilinir: blade-icons config’i ve kilit dosyası. Rastgele bir dize (örneğin `'line-through'`) ancak öneki bir sete aitse ikon sayılır. Ölçümde kısa öneklerin yanlış eşleşme ürettiği görüldü.
 
