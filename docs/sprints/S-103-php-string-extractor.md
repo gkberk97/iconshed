@@ -1,6 +1,6 @@
 # S-103: Known prefixes and `PhpString` extractor
 
-**Goal:** find icon names in PHP strings, the most common form measured (75,573 usages), without matching ordinary strings.
+**Goal:** find icon names in PHP strings, the most common form measured (75,573 usages), without matching ordinary strings. That count includes strings in Blade files, see the finding in [S-102](S-102-blade-extractors.md).
 
 ## Scope
 
@@ -9,6 +9,30 @@
 - `PhpString`: strings with a known prefix in `*.php`, such as `->icon('heroicon-o-home')`.
 - Dynamic forms such as `->icon(fn ...)` and `'heroicon-o-'.$name` are reported as dynamic.
 - Out of scope: mapping full names to Iconify names.
+
+## Findings
+
+Prefixes, checked on 2026-12-20 in the default branch of each set package and in the Iconify API:
+
+| Set | blade-icons prefix | Iconify prefix |
+| --- | --- | --- |
+| Heroicons | `heroicon` | `heroicons` |
+| Font Awesome | `fas`, `far`, `fab` | `fa7-solid`, `fa7-regular`, `fa7-brands` |
+| Lucide | `lucide` | `lucide` |
+| Remix | `ri` | `ri` |
+| Tabler | `tabler` | `tabler` |
+| Phosphor | `phosphor` | `ph` |
+| Bootstrap Icons | `bi` | `bi` |
+
+`blade-fontawesome` 3.x ships Font Awesome 7 and 2.x ships 6, which Iconify has as `fa6-*`. The other Font Awesome prefixes (`fal`, `fad`, `fat` and the `sharp` ones) belong to the paid version and are left out.
+
+Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 measured projects. Median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcache off, WSL:
+
+| Method | Time | Matches |
+| --- | --- | --- |
+| Regular expression | 7.2 ms | 265 |
+| Tokenizer | 37 ms | 262 |
+| Tokenizer, only for files containing a quoted prefix | 15 ms | 262 |
 
 ## Acceptance criteria
 
@@ -27,5 +51,6 @@ S-101.
 
 ## Open questions
 
-- Tokenizer (`PhpToken::tokenize`) or regular expressions? Proposal: tokenizer, because it tells strings from comments; confirm with the timing above.
-- The corpus showed false matches from short prefixes. Which of the seven sets need a stricter rule?
+- Tokenizer (`PhpToken::tokenize`) or regular expressions? Proposal: tokenizer. It tells strings from comments, and all three methods are far below the 2 second target. The file check is added only if the real extractor needs it.
+- The corpus showed false matches from short prefixes. Which of the seven sets need a stricter rule? Proposal: none for now. The whole string must be an icon name and the set must be in use. The 47 different `fa*`, `ri` and `bi` names in the 30 projects all look like icons. `'bi-weekly'` in a project that uses Bootstrap Icons would still match; S-107 measures how often this happens.
+- Which calls count as dynamic? Proposal: `icon`, `navigationIcon`, `prefixIcon`, `suffixIcon` and `activeIcon`, the list used in the measurement, when the argument is neither a plain string nor an enum case. Strings inside a closure are still reported as exact.

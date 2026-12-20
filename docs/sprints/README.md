@@ -1,18 +1,19 @@
 # Sprint cards: core phase
 
-25 December 2026 - 7 January 2027. Source: [design document](../design.md). Status of every card: **proposed**, waiting for the owner's approval.
+25 December 2026 - 7 January 2027. Source: [design document](../design.md). S-101 is merged; every other card is **proposed**, waiting for the owner's approval.
 
-| Card | Title | Depends on |
-| --- | --- | --- |
-| [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - |
-| [S-102](S-102-blade-extractors.md) | `BladeComponent` and `BladeDirective` extractors | S-101, S-103 (prefix list) |
-| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 |
-| [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101 |
-| [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101 |
-| [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - |
-| [S-107](S-107-corpus-tests.md) | Corpus test setup | S-101 to pin results; selection can start earlier |
+| Card | Title | Depends on | Status |
+| --- | --- | --- | --- |
+| [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - | done, PR #1 |
+| [S-102](S-102-blade-extractors.md) | `BladeComponent` and `BladeDirective` extractors | S-101, S-103 (prefix list) | proposed |
+| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | proposed, next |
+| [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101 | proposed |
+| [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101 | proposed |
+| [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | proposed |
+| [S-107](S-107-corpus-tests.md) | Corpus test setup | S-101 to pin results; selection can start earlier | proposed |
+| [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
 
-Suggested order: S-101, S-103, S-102, S-104, S-105. S-106 and the selection part of S-107 are independent and can run alongside.
+Suggested order: S-101, S-103, S-102, S-104, S-105. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
 ## Changes from the split in the handoff
 
@@ -23,7 +24,11 @@ Suggested order: S-101, S-103, S-102, S-104, S-105. S-106 and the selection part
 
 The per-set mapping from blade-icons names to Iconify names (`heroicon-o-home` to `heroicons:home`) is needed by the downloader. It is proposed for the commands phase; S-103 only creates the prefix data.
 
-Two questions for the commands phase, found while reviewing S-101:
+Laravel 11 support was added outside the cards (PR #2, [ADR-0003](../adr/0003-support-laravel-11.md)).
+
+Questions for the commands phase, found while reviewing S-101 and planning S-103:
 
 - **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon. The design has no rule for this. Proposal: `--prune` refuses while such warnings exist, and `ScanWarning` gets a kind that marks them.
 - **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
+- **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read `spec/` data plus `composer.lock`?
+- **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.
