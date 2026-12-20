@@ -84,6 +84,6 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 - One branch and one PR per card, named after it: `s-101-extractor-contract`. Aim for at most 400 changed lines.
 - Merge a pull request only with the owner's approval, when the check `CI passed` is green and CodeRabbit has approved the latest commit ([ADR-0006](docs/adr/0006-protected-main-branch.md)). A local pass does not replace CI: it covers one PHP version and the newest packages.
 - CodeRabbit does not start on its own in this repository. Finish the independent review, push every fix, then comment `@coderabbitai review` on the pull request. Reviews are limited (one an hour on 2026-12-20): if the limit is reached, wait instead of asking again.
-- Read the whole CodeRabbit review, not only the inline comments, and check each finding against the code. Fix the valid ones. Answer the others with the reason and leave their threads for the owner to resolve; an open thread blocks the merge.
+- Read the whole CodeRabbit review, not only the inline comments, and check each finding against the code. Fix the valid ones. Answer the others with the reason. The agent may resolve a thread when CodeRabbit has withdrawn the finding or accepted the reason; threads without agreement are left for the owner. An open thread blocks the merge.
 - Small, single-purpose commits; never mix formatting-only changes with logic changes.
 - Never commit secrets, local paths or `research/` changes unrelated to the current card.
