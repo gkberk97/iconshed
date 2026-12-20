@@ -42,12 +42,12 @@ Scan time, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcac
 
 | Files | Time | Peak memory |
 | --- | --- | --- |
-| 1,000 PHP (2.8 MB) | 269 ms | 17 MB |
-| 1,000 PHP and 1,000 Blade (6.7 MB) | 290 ms | 17 MB |
+| 1,000 PHP (2.8 MB) | 267 ms | 17 MB |
+| 1,000 PHP and 1,000 Blade (6.7 MB) | 283 ms | 17 MB |
 
-The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
+Generated files that nest or repeat parts of names, one run each on the same machine: 20,000 nested concatenations (234 KB) take 162 ms, 20,000 nested icon calls with 20,000 parts of names (390 KB) 234 ms, 20,000 separate parts of names (292 KB) 151 ms. The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
 
-A PHP file above 512 KB gives a warning and is not scanned. Its tokens can fill the memory, which stops the whole run: a 1.4 MB data file did so with a limit of 128 MB. At 512 KB the densest input tried took 94 MB. The largest file in the 60 projects has 293 KB.
+A source file above 512 KB gives a warning and is not scanned. Its tokens can fill the memory, which stops the whole run: a 1.4 MB data file did so with a limit of 128 MB. At 512 KB the densest input tried took 94 MB. The largest file in the 60 projects has 293 KB. The reader stops after 512 KB, so a file of any size is not loaded; the limit also applies to the Blade files of S-102.
 
 ## Acceptance criteria
 
@@ -84,6 +84,7 @@ Approved by the owner on 2026-12-20.
   - The icon names written inside a dynamic argument are also reported as exact.
 - **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.
 - **Prefix list** ([ADR-0005](../adr/0005-prefix-list-fallback.md)): the extractor receives the prefixes. The commands phase passes the sets in use, or all seven if there are none. Always passing all seven would make `'bi-weekly'` an icon in every project; passing only the sets in use would find nothing in a new project without a set package or lock file.
+- **Linked files:** a symbolic link to a file outside the project is skipped with a warning, as linked directories are since S-101. A PHP file was not read before this card, so the extractor would otherwise report text from outside the project under a project path. Decided by the owner on 2026-12-21.
 - **`spec/` in the package:** `.gitattributes` keeps it out of the release. The card that first reads the prefix data at runtime changes that.
 
 ## Open questions

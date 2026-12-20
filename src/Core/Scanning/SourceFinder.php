@@ -63,7 +63,7 @@ final readonly class SourceFinder
         }
 
         return match (true) {
-            is_file($root.'/'.$current) => new FoundSources([$current], []),
+            is_file($root.'/'.$current) => $this->findFile($root, $current),
             is_dir($root.'/'.$current) => $this->walk($root, $current),
             default => $this->warn($current, 'The configured path does not exist or is not a regular file or directory.'),
         };
@@ -84,17 +84,14 @@ final readonly class SourceFinder
         foreach (array_diff($entries, ['.', '..']) as $entry) {
             $path = $this->join($directory, $entry);
 
-            if (is_file($root.'/'.$path)) {
-                $files[] = $path;
+            $isFile = is_file($root.'/'.$path);
 
-                continue;
-            }
-
-            if ($this->isExcluded($root, $path)) {
+            if (! $isFile && $this->isExcluded($root, $path)) {
                 continue;
             }
 
             $found = match (true) {
+                $isFile => $this->findFile($root, $path),
                 $this->isLinkedDirectory($root, $path) => $this->warnAboutLink($path),
                 is_dir($root.'/'.$path) => $this->walk($root, $path),
                 // No access to the entry, a broken link, or a pipe that would block the scan.
@@ -106,6 +103,29 @@ final readonly class SourceFinder
         }
 
         return new FoundSources($files, $warnings);
+    }
+
+    private function findFile(string $root, string $path): FoundSources
+    {
+        return $this->isLinkOutside($root, $path)
+            ? $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned.')
+            : new FoundSources([$path], []);
+    }
+
+    /**
+     * A link inside the project is followed, also into an excluded directory: someone linked that file on purpose.
+     * A link that cannot be resolved counts as outside.
+     */
+    private function isLinkOutside(string $root, string $path): bool
+    {
+        if (! is_link($root.'/'.$path)) {
+            return false;
+        }
+
+        // Trimmed, so that a project at the root of a drive does not end in two separators.
+        $project = rtrim(realpath($root) ?: $root, '/\\').DIRECTORY_SEPARATOR;
+
+        return ! str_starts_with(realpath($root.'/'.$path) ?: '', $project);
     }
 
     private function isExcluded(string $root, string $path): bool

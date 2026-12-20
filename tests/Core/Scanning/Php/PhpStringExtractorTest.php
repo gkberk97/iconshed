@@ -70,6 +70,7 @@ final class PhpStringExtractorTest extends TestCase
         yield 'escapes that give no name' => ['$a = ["bi-\u{e9}", "bi-\n", "bi-\\x", "bi-\$x", "bi-\q"];', []];
         yield 'empty heredoc' => ["\$a = <<<X\nX; \$b = 'bi-x';", ['2 exact bi-x']];
         yield 'windows line endings' => ["\r\n\r\n\$a = 'bi-x';", ['3 exact bi-x']];
+        yield 'old mac line endings in a heredoc' => ["\$a = <<<X\r  bi-x\r  X; \$b = <<<'X'\rbi-y\rX;", ['1 exact bi-x', '3 exact bi-y']];
         yield 'invalid utf-8 elsewhere' => ["\$a = \"\xF0\"; \$b = 'bi-x';", ['1 exact bi-x']];
 
         yield 'line comment' => ["// 'bi-x'\n# 'bi-x'", []];
@@ -108,6 +109,10 @@ final class PhpStringExtractorTest extends TestCase
         yield 'fragment in a call inside a concatenation' => [
             "\$a = 'bi-' . \$b . svg(\n'heroicon-' . \$c\n);",
             ["1 dynamic 'bi-' . \$b . svg(\n'heroicon-' . \$c\n)", "2 dynamic 'heroicon-' . \$c"],
+        ];
+        yield 'fragments around a call in a concatenation' => [
+            "\$a = 'bi-'.\$b.svg('bi-'.\$c).'bi-'.\$d; \$e = 'bi-'.\$f;",
+            ["1 dynamic 'bi-'.\$b.svg('bi-'.\$c).'bi-'.\$d", "1 dynamic 'bi-'.\$c", "1 dynamic 'bi-'.\$f"],
         ];
         yield 'names inside an interpolation' => ['$a = "x {$b["bi-x"]} {$c["bi-$d"]}";', ['1 exact bi-x', '1 dynamic "bi-$d"']];
         yield 'escaped fragment' => ['$a = "bi-\x2d".$b; $c = "bi-\55";', ['1 dynamic "bi-\x2d".$b', '1 dynamic "bi-\55"']];

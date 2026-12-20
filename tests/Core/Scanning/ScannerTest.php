@@ -94,6 +94,19 @@ final class ScannerTest extends TestCase
         $this->assertInstanceOf(ScanWarning::class, (new FilesystemSourceReader)->read($this->project->root, 'gone.php'));
     }
 
+    public function test_reader_skips_a_file_too_large_to_scan_with_a_warning(): void
+    {
+        $this->project->write('app/a.php', str_repeat('x', SourceFile::MAX_BYTES));
+        $this->project->write('app/b.php', str_repeat('x', SourceFile::MAX_BYTES + 1));
+        $reader = new FilesystemSourceReader;
+
+        $this->assertInstanceOf(SourceFile::class, $reader->read($this->project->root, 'app/a.php'));
+        $this->assertEquals(
+            new ScanWarning('app/b.php', 'The file is larger than 512 KB and was not scanned. Split it, or check its icons by hand.'),
+            $reader->read($this->project->root, 'app/b.php'),
+        );
+    }
+
     public function test_collects_warnings_from_paths_and_extractors(): void
     {
         $this->project->write('app/a.php', "\nwarn:odd");

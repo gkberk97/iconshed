@@ -104,8 +104,9 @@ final class SourceFinderTest extends TestCase
     public function test_lists_a_file_named_like_an_excluded_directory(): void
     {
         $this->project->write('app/node_modules');
+        $this->project->write('storage');
 
-        $this->assertFinds(['app/node_modules'], ['app']);
+        $this->assertFinds(['app/node_modules', 'storage'], ['.']);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -153,6 +154,29 @@ final class SourceFinderTest extends TestCase
 
         $this->assertSame(['app/Menu.php'], $found->files);
         $this->assertSame(['app/loop'], $this->warnedFiles($found));
+    }
+
+    public function test_warns_about_linked_file_outside_the_project_without_reading_it(): void
+    {
+        // A sibling whose name starts with the project's name is still outside.
+        $sibling = $this->project->root.'-sibling';
+        mkdir($sibling);
+        touch($sibling.'/secret.php');
+
+        try {
+            $this->project->write('app/Menu.php');
+            $this->project->link('app/Menu.php', 'app/Inside.php');
+            $this->assertTrue(symlink('Menu.php', $this->project->root.'/app/Relative.php'));
+            $this->assertTrue(symlink($sibling.'/secret.php', $this->project->root.'/app/Outside.php'));
+
+            $found = (new SourceFinder)->find($this->project->root, ['app', 'app/Outside.php']);
+
+            $this->assertSame(['app/Inside.php', 'app/Menu.php', 'app/Relative.php'], $found->files);
+            $this->assertSame(['app/Outside.php'], $this->warnedFiles($found));
+        } finally {
+            unlink($sibling.'/secret.php');
+            rmdir($sibling);
+        }
     }
 
     private function findWithMode(string $directory, int $mode): FoundSources

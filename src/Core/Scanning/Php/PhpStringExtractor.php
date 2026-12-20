@@ -18,9 +18,6 @@ use PhpToken;
  */
 final readonly class PhpStringExtractor implements Extractor
 {
-    /** Running out of memory cannot be caught. Tokens of the densest file of this size took 94 MB, see S-103. */
-    private const MAX_BYTES = 512 * 1024;
-
     /** Longer expressions are shortened: nested calls repeat each other's text and could fill the memory. */
     private const MAX_EXPRESSION_BYTES = 200;
 
@@ -40,10 +37,10 @@ final readonly class PhpStringExtractor implements Extractor
 
     public function extract(SourceFile $file): ExtractionResult
     {
-        if (strlen($file->contents) > self::MAX_BYTES) {
+        if (strlen($file->contents) > SourceFile::MAX_BYTES) {
             return new ExtractionResult([], [new ScanWarning(
                 $file->path,
-                'The file is larger than 512 KB and was not scanned for icons in PHP strings. Split it, or check its icons by hand.',
+                sprintf('The file is larger than %d KB and was not scanned for icons in PHP strings. Split it, or check its icons by hand.', intdiv(SourceFile::MAX_BYTES, 1024)),
             )]);
         }
 
@@ -83,26 +80,28 @@ final readonly class PhpStringExtractor implements Extractor
         $calls = new IconCalls($tokens);
         $usages = [];
         $reported = [];
-        $known = [0, 0, []];
+        $known = new ExpressionParts($tokens, 0, 0);
+        $knownResults = [];
 
         for ($index = 0; $index < $tokens->count; $index++) {
             [$start, $end, $results] = $calls->argumentAt($index) ?? [0, 0, []];
 
             if ($results === null) {
                 $usages[] = $this->dynamic($file, $tokens, $index, [$start, $end]);
-                $reported[] = [$start, $end];
-            } elseif ($end > $known[1]) {
-                $known = [$start, $end, $results];
+                $reported[] = new ExpressionParts($tokens, $start, $end);
+            } elseif ($end > $known->end) {
+                $known = new ExpressionParts($tokens, $start, $end);
+                $knownResults = array_flip($results);
             }
 
             $found = $this->nameOrFragmentAt($tokens, $index);
 
             if (is_string($found)) {
                 $usages[] = IconUsage::exact($found, $file->path, $this->lineOf($file, $tokens, $index));
-            } elseif ($found !== null && ! $this->isAccountedFor($tokens, $index, $reported, $known)) {
+            } elseif ($found !== null && ! $this->isAccountedFor($index, $reported, $known, $knownResults)) {
                 $range = [$index, $this->fragmentEnd($tokens, $found)];
                 $usages[] = $this->dynamic($file, $tokens, $index, $range);
-                $reported[] = $range;
+                $reported[] = new ExpressionParts($tokens, ...$range);
             }
         }
 
@@ -114,29 +113,37 @@ final readonly class PhpStringExtractor implements Extractor
      * or of a known icon argument without being one of its results: then it can only be in a condition.
      * Inside brackets it can still reach an icon in another way, such as "svg('bi-'.$b)" or "($i = 'bi-'.$b)".
      *
-     * @param  list<array{int, int}>  $reported
-     * @param  array{int, int, list<int>}  $known  The last known icon argument and the first token of each result.
+     * @param  list<ExpressionParts>  $reported  Expressions that have ended are taken off the top.
+     * @param  array<int, int>  $knownResults  The first token of each result of the known argument, as keys.
      */
-    private function isAccountedFor(PhpTokens $tokens, int $index, array $reported, array $known): bool
+    private function isAccountedFor(int $index, array &$reported, ExpressionParts $known, array $knownResults): bool
     {
-        foreach ($reported as [$start, $end]) {
-            if ($this->isDirectlyIn($tokens, $start, $end, $index)) {
-                return true;
+        while ($reported !== [] && $reported[count($reported) - 1]->end <= $index) {
+            array_pop($reported);
+        }
+
+        if ($this->innermostAround($index, $reported)?->hasDirectly($index) === true) {
+            return true;
+        }
+
+        return ! isset($knownResults[$index]) && $known->hasDirectly($index);
+    }
+
+    /**
+     * Only the innermost reported expression around a token can hold it directly: one reported inside another
+     * is inside its brackets, or it would not have been reported.
+     *
+     * @param  list<ExpressionParts>  $reported
+     */
+    private function innermostAround(int $index, array $reported): ?ExpressionParts
+    {
+        for ($position = count($reported) - 1; $position >= 0; $position--) {
+            if ($reported[$position]->start <= $index && $index < $reported[$position]->end) {
+                return $reported[$position];
             }
         }
 
-        return ! in_array($index, $known[2], true) && $this->isDirectlyIn($tokens, $known[0], $known[1], $index);
-    }
-
-    private function isDirectlyIn(PhpTokens $tokens, int $start, int $end, int $index): bool
-    {
-        $position = $start;
-
-        while ($position < $index && $position < $end) {
-            $position = ($tokens->closingOf($position) ?? $position) + 1;
-        }
-
-        return $position === $index && $index < $end;
+        return null;
     }
 
     /**
@@ -224,7 +231,8 @@ final readonly class PhpStringExtractor implements Extractor
         $text = $tokens->all[$index + 1]->text;
 
         if ($closing === $index + 2) {
-            $text = (string) preg_replace('/\r?\n$/D', '', $text);
+            // PHP accepts "\r" alone as a line break, as old Mac files have it.
+            $text = (string) preg_replace('/(?:\r\n|\r|\n)$/D', '', $text);
         }
 
         $marker = $closing === null ? '' : $tokens->all[$closing]->text;
