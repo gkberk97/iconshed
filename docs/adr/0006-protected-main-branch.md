@@ -27,4 +27,4 @@ Nothing stopped a merge with a failed check, or a direct push to `main`. The pro
 - If CodeRabbit is unavailable, nothing can be merged until it returns or the owner changes the ruleset.
 - The owner can approve pull requests by Dependabot, because the owner is not their author.
 - CodeRabbit's GitHub App can write to the repository, including workflow files. It is installed on this repository only.
-- A small public repository may have to ask for a review with the comment `@coderabbitai review`.
+- CodeRabbit skips automatic reviews in public repositories with few stars. Each push needs the comment `@coderabbitai review`.
