@@ -36,4 +36,5 @@ Questions for the commands phase, found while reviewing S-101 and planning S-103
 Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-list-fallback.md):
 
 - Build the prefix list: the sets in use, or the seven sets in `spec/` if there are none.
+- Add a config key for further sets, and let `sync` and `check` warn about names with the prefix of one of the seven sets that is not in the list.
 - Remove the `export-ignore` of the prefix data in `.gitattributes`, so that the released package contains it.
