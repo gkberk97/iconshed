@@ -181,6 +181,30 @@ final class SourceFinderTest extends TestCase
         }
     }
 
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_reads_a_link_target_as_a_linux_path(): void
+    {
+        // "C:" starts a path only on Windows; elsewhere it is part of a file name.
+        $this->project->write('app/C:Menu.php');
+        $this->linkRelatively('C:Menu.php', 'app/Menu.php');
+
+        $this->assertFinds(['app/C:Menu.php', 'app/Menu.php'], ['app']);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_a_backslash_ending_the_project_name_is_part_of_it(): void
+    {
+        $root = $this->project->root.'/project\\';
+        $this->project->write('project/secret.php');
+        $this->project->write('project\\/app/Menu.php');
+        $this->assertTrue(symlink($this->project->root.'/project/secret.php', $root.'/app/Outside.php'));
+
+        $found = (new SourceFinder)->find($root, ['app']);
+
+        $this->assertSame(['app/Menu.php'], $found->files);
+        $this->assertSame(['app/Outside.php'], $this->warnedFiles($found));
+    }
+
     /**
      * Windows resolves a relative target against the working directory, not against the link.
      */

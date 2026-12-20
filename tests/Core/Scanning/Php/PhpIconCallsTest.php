@@ -70,7 +70,7 @@ final class PhpIconCallsTest extends TestCase
     {
         $known = [
             "'bi-x'", '"home"', "('bi-x')", "<<<X\nbi-x\nX", 'null', 'NULL', '\null', 'true', 'false',
-            "\$b ? 'bi-x' : null", "\$b ? 'bi-x' : (\$c ? 'bi-y' : 'bi-z')", "\$b ? \$c ? 'x' : 'y' : 'z'", "'bi-x' ?: 'bi-y'",
+            "\$b ? 'bi-x' : null", "\$b ? 'bi-x' : (\$c ? 'bi-y' : 'bi-z')", "\$b ? \$c ? 'x' : 'y' : 'z'", "\$b ? \$c ? \$d ? 'x' : 'y' : 'z' : 'w'", "'bi-x' ?: 'bi-y'",
             "\$b->c(fn (): ?int => 1) === 'd' ? 'bi-x' : 'bi-y'", "static::isOpen() ? 'bi-x' : 'bi-y'", "\"\$b?\" ? 'x' : 'y'",
             "match (\$b) { 1, 2 => 'bi-x', \$c->d() => null, default => \$e ? 'y' : 'z' }", 'match (true) { default => throw new A($b) }',
             "\$b ? 'bi-x' : throw new A", "<<<'X'\nX",
@@ -78,7 +78,7 @@ final class PhpIconCallsTest extends TestCase
         $dynamic = [
             '$b', '$this->b', 'b()', 'B::c()', 'self::b()', 'B', "'bi-' . \$b", "'bi-x' . 'y'", '"bi-$b"', "\$b ?? 'bi-x'", "\$b ?: 'bi-x'",
             "fn () => 'bi-x'", "static fn () => 'bi-x'", "fn () => \$b ? 'x' : 'y'", "function (): ?string { return 'bi-x'; }", "#[A] fn () => \$b ? 'x' : 'y'",
-            "\$b ? \$c : 'bi-x'", "\$b ? 'bi-x' : \$c", "\$b ? fn (): string => 'x' : 'y'", "\$b ?? fn () => \$c ? 'x' : 'y'",
+            "\$b ? \$c : 'bi-x'", "\$b ? \$c ? \$d : 'y' : 'z'", "\$b ? 'bi-x' : \$c", "\$b ? fn (): string => 'x' : 'y'", "\$b ?? fn () => \$c ? 'x' : 'y'",
             "\$b = 'bi-x'", "\$b .= \$c ? 'x' : 'y'", "\$b ??= \$c ? 'x' : 'y'", "yield \$b ? 'x' : 'y'",
             "match (\$b) { 1 => 'bi-x', default => \$c }", "match (\$b) { 1 => fn () => 'x' }", "match (\$b) { 1 => 'x' } . 'y'", "['bi-x'][\$b]",
         ];
@@ -239,6 +239,14 @@ final class PhpIconCallsTest extends TestCase
         $this->assertSame(203, strlen($expression));
         $this->assertStringStartsWith('fn () => $b->c() + ', $expression);
         $this->assertStringEndsWith('...', $expression);
+    }
+
+    public function test_shortens_an_expression_between_two_characters(): void
+    {
+        // "é" takes the bytes 199 and 200, so a cut after 200 bytes would split it.
+        $expression = $this->dynamicUsages('$a->icon($b.\''.str_repeat('x', 195).'é\');')[0];
+
+        $this->assertSame('$b.\''.str_repeat('x', 195).'...', $expression);
     }
 
     #[DataProvider('fragmentsLeavingTheCondition')]

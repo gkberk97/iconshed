@@ -9,7 +9,7 @@ namespace Iconshed\Core\Scanning\Php;
  *
  * In doubt the answer is no: a wrong yes hides an icon, a wrong no only reports a usage too many.
  */
-final readonly class KnownResults
+final class KnownResults
 {
     /** A "?" after one of these belongs to its right side and does not decide the result. */
     private const REACHING_OVER_TERNARY = [
@@ -18,9 +18,12 @@ final readonly class KnownResults
         T_POW_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL,
     ];
 
+    /** @var array<int, array{int|null, int}> The colon of each "?" matched so far, and up to which token it was looked for. */
+    private array $colons = [];
+
     public function __construct(
-        private PhpTokens $tokens,
-        private KnownConstants $constants,
+        private readonly PhpTokens $tokens,
+        private readonly KnownConstants $constants,
     ) {}
 
     /**
@@ -93,19 +96,35 @@ final readonly class KnownResults
         return $isFirstKnown && $this->has($colon + 1, $end, $results);
     }
 
+    /**
+     * Nested ternaries ask for the colons of the same tokens again, so one walk matches all of them.
+     */
     private function colonOf(int $question, int $end): ?int
     {
-        $depth = 0;
+        [$colon, $searchedTo] = $this->colons[$question] ?? [null, -1];
 
-        for ($index = $question; $index !== null; $index = $this->tokens->find($index + 1, $end, '?', ':')) {
-            $depth += $this->tokens->is($index, '?') ? 1 : -1;
-
-            if ($depth === 0) {
-                return $index;
-            }
+        if ($colon === null && $searchedTo < $end) {
+            $this->matchColons($question, $end);
+            [$colon] = $this->colons[$question];
         }
 
-        return null;
+        return $colon !== null && $colon < $end ? $colon : null;
+    }
+
+    private function matchColons(int $question, int $end): void
+    {
+        /** @var list<int> $open The "?" without a colon yet, the innermost last. */
+        $open = [];
+
+        for ($index = $question; $index !== null; $index = $this->tokens->find($index + 1, $end, '?', ':')) {
+            if ($this->tokens->is($index, '?')) {
+                $open[] = $index;
+                $this->colons[$index] = [null, $end];
+            } elseif ($open !== []) {
+                $this->colons[$open[count($open) - 1]] = [$index, $end];
+                array_pop($open);
+            }
+        }
     }
 
     /**

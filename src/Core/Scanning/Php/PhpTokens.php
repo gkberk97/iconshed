@@ -14,6 +14,8 @@ use PhpToken;
  */
 final readonly class PhpTokens
 {
+    private const MAX_CONTINUATION_BYTES = 3;
+
     /** @var list<PhpToken> */
     public array $all;
 
@@ -95,7 +97,19 @@ final readonly class PhpTokens
         $last = $this->all[$end - 1];
         $length = $last->pos + strlen($last->text) - $from;
 
-        return $length <= $maxBytes ? substr($this->source, $from, $length) : substr($this->source, $from, $maxBytes).'...';
+        if ($length <= $maxBytes) {
+            return substr($this->source, $from, $length);
+        }
+
+        // The cut moves back to the start of a character, so that it does not split one in UTF-8.
+        // Continuation bytes are 0x80 to 0xBF, and a character has at most three of them.
+        $cut = $maxBytes;
+
+        while ($cut > $maxBytes - self::MAX_CONTINUATION_BYTES && (ord($this->source[$from + $cut]) & 0xC0) === 0x80) {
+            $cut--;
+        }
+
+        return substr($this->source, $from, $cut).'...';
     }
 
     /**

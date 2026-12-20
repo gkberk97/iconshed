@@ -9,6 +9,9 @@ namespace Iconshed\Core\Scanning;
  */
 final readonly class SourceFinder
 {
+    private const IS_WINDOWS = PHP_OS_FAMILY === 'Windows';
+
+    /** Absolute on any system: a configured path must work everywhere. */
     private const ABSOLUTE_PATH = '~^([/\\\\]|[A-Za-z]:)~';
 
     /** As many links in a row as Linux follows. */
@@ -127,8 +130,9 @@ final readonly class SourceFinder
             return false;
         }
 
-        // Trimmed, so that a project at the root of a drive does not end in two separators.
-        $project = rtrim(realpath($root) ?: $root, '/\\').DIRECTORY_SEPARATOR;
+        // Trimmed, so that a project at the root of a drive does not end in two separators. Elsewhere than on
+        // Windows a backslash is part of a name.
+        $project = rtrim(realpath($root) ?: $root, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR;
 
         return ! str_starts_with(realpath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
     }
@@ -140,7 +144,8 @@ final readonly class SourceFinder
     private function lastLinkTarget(string $link): string
     {
         for ($hops = 0; $hops < self::MAX_LINK_HOPS && is_link($link) && ($target = readlink($link)) !== false; $hops++) {
-            $link = preg_match(self::ABSOLUTE_PATH, $target) === 1 ? $target : dirname($link).'/'.$target;
+            $isAbsolute = self::IS_WINDOWS ? preg_match(self::ABSOLUTE_PATH, $target) === 1 : str_starts_with($target, '/');
+            $link = $isAbsolute ? $target : dirname($link).'/'.$target;
         }
 
         return $link;
