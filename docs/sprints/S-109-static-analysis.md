@@ -39,7 +39,7 @@ Checked on Packagist and in the projects' documentation on 2026-12-20.
 | Deptrac, PHPArkitect | Not used. phpat covers two layers and runs inside PHPStan. |
 | Mago (`mago guard`, linter, analyzer) | Not used. One fast binary, but it would replace Larastan and PHPStan rules we already rely on. |
 | `gboquizosanchez/phpstan-code-limits`, `haspadar/phpstan-rules`, `orrison/meliorstan` | Not used. They could check size limits, but need PHP 8.3 or 8.4 and we test on 8.2. `SizeLimitsRule` does it instead. |
-| `icanhazstring/composer-unused` with `maglnet/composer-require-checker` | Not used. Both are needed to find what `composer-dependency-analyser` finds alone, they bring more packages, and they need PHP 8.3 and 8.4. |
+| `icanhazstring/composer-unused` with `maglnet/composer-require-checker` | Not used. Together they find unused and undeclared packages, but not development packages used in production code, which `composer-dependency-analyser` also finds. They bring more packages, and they need PHP 8.3 and 8.4. |
 | `tomasvotruba/cognitive-complexity` | Not used. Abandoned. |
 | Infection | Later, when the extractors exist. Needs PHP 8.3. |
 | `roave/backward-compatibility-check` | Later, after the first release. There is no released API to compare with yet. |

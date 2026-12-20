@@ -158,7 +158,7 @@ final readonly class DocumentationChecker
             }
 
             foreach ($this->supersededBy($path) as $old) {
-                if (isset($adrs[$old]) && preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|rejected|deprecated)$/m', $this->read($adrs[$old])) === 1) {
+                if (isset($adrs[$old]) && preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|rejected|deprecated|superseded by \[ADR-(?!'.$number.'\]))/m', $this->read($adrs[$old])) === 1) {
                     $problems[] = "{$adrs[$old]}: the status must be \"superseded by ADR-{$number}\".";
                 }
             }

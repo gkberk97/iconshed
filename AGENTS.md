@@ -38,7 +38,6 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 - Constructor injection; no facades or global helpers inside `src/Core/`.
 - Full parameter, property and return types; no `mixed` without a reason in a comment.
 - `composer check` runs every local check: Composer file, Pint, PHPStan/Larastan, architecture rules, dependencies and tests. It must pass before a push and in CI. `composer format` fixes the formatting; `composer hooks` runs the check before each push.
-- Merge only when every CI job has passed and CodeRabbit has approved the latest commit ([ADR-0006](docs/adr/0006-protected-main-branch.md)). It does not start on its own here: comment `@coderabbitai review` on the pull request. Free reviews are limited (about one an hour on 2026-12-20), so run the local review and push every fix first. Check its findings against the code: fix the valid ones, and answer the others with the reason. A local pass is not enough: it covers one PHP version and the newest packages.
 - `tests/EndToEnd/install.sh` installs the last commit into a new Laravel application. It needs the network, so it runs in CI and not in `composer check`. Run it after changing `composer.json`, `.gitattributes`, the service provider or the config.
 - Do not add a PHPStan baseline. Architecture rules live in `tests/Architecture/`; change them only with a card or ADR.
 - Names say what they do (`FilamentEnumExtractor`, not `Helper`). Comments explain why, not what.
@@ -83,5 +82,8 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 - Conventional Commits, lowercase, no scope: `feat: add php string extractor`.
 - Commits are authored by the owner's identity configured in git. Do not add AI attribution lines (`Co-Authored-By`, `Generated with ...`) to commits or PR descriptions.
 - One branch and one PR per card, named after it: `s-101-extractor-contract`. Aim for at most 400 changed lines.
+- Merge a pull request only with the owner's approval, when the check `CI passed` is green and CodeRabbit has approved the latest commit ([ADR-0006](docs/adr/0006-protected-main-branch.md)). A local pass does not replace CI: it covers one PHP version and the newest packages.
+- CodeRabbit does not start on its own in this repository. Finish the independent review, push every fix, then comment `@coderabbitai review` on the pull request. Reviews are limited (one an hour on 2026-12-20): if the limit is reached, wait instead of asking again.
+- Read the whole CodeRabbit review, not only the inline comments, and check each finding against the code. Fix the valid ones. Answer the others with the reason and leave their threads for the owner to resolve; an open thread blocks the merge.
 - Small, single-purpose commits; never mix formatting-only changes with logic changes.
 - Never commit secrets, local paths or `research/` changes unrelated to the current card.
