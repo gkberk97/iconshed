@@ -43,8 +43,8 @@ final readonly class DocumentationChecker
         $problems = [];
 
         foreach ($this->files(['*.md', 'docs', 'research'], 'md') as $path) {
-            // Links in code are examples.
-            $text = preg_replace('/^```.*?^```|`[^`\n]*`(?!\])/ms', '', $this->read($path)) ?? '';
+            // Links in code are examples. An escaped backtick does not start code. The "x" keeps the text around them apart.
+            $text = preg_replace('/^```.*?^```|\\\\[\\\\`]|`[^`\n]*`/ms', 'x', $this->read($path)) ?? '';
             preg_match_all('/\]\((?![a-z]+:)([^)#\s]+)/', $text, $matches);
 
             foreach ($matches[1] as $target) {
@@ -64,7 +64,7 @@ final readonly class DocumentationChecker
      */
     private function unknownReferences(): array
     {
-        $known = [...array_keys($this->cards()), ...array_map(static fn (string $number): string => "ADR-{$number}", array_keys($this->adrs()))];
+        $known = [...array_keys($this->cards()), ...array_map(static fn (int|string $number): string => "ADR-{$number}", array_keys($this->adrs()))];
         $problems = [];
 
         foreach ([...$this->files(['*.md', 'docs'], 'md'), ...$this->files(['src', 'config'], 'php')] as $path) {
@@ -153,12 +153,12 @@ final readonly class DocumentationChecker
 
             $successor = $status[1] ?? null;
 
-            if ($successor !== null && ! in_array($number, $this->supersededBy($adrs[$successor] ?? null), true)) {
+            if ($successor !== null && ! in_array((string) $number, $this->supersededBy($adrs[$successor] ?? null), true)) {
                 $problems[] = "{$path}: ADR-{$successor} does not name ADR-{$number} under \"Supersedes\".";
             }
 
             foreach ($this->supersededBy($path) as $old) {
-                if (isset($adrs[$old]) && preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|rejected|deprecated)$/m', $this->read($adrs[$old])) === 1) {
+                if (isset($adrs[$old]) && preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|rejected|deprecated|superseded by \[ADR-(?!'.$number.'\]))/m', $this->read($adrs[$old])) === 1) {
                     $problems[] = "{$adrs[$old]}: the status must be \"superseded by ADR-{$number}\".";
                 }
             }
@@ -176,7 +176,8 @@ final readonly class DocumentationChecker
             return [];
         }
 
-        preg_match_all('/\[ADR-(\d{4})\]/', $line[1], $matches);
+        // A link target may contain the number of another ADR.
+        preg_match_all('/ADR-(\d{4})/', preg_replace('/\]\([^)]*\)/', ']', $line[1]) ?? '', $matches);
 
         return $matches[1];
     }
@@ -233,7 +234,7 @@ final readonly class DocumentationChecker
     }
 
     /**
-     * @return array<string, string> Path by number, such as "0001".
+     * @return array<int|string, string> Path by number, such as "0001".
      */
     private function adrs(): array
     {

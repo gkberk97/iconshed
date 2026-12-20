@@ -55,12 +55,34 @@ final class DocumentationTest extends TestCase
         $this->assertSame([], (new DocumentationChecker($this->project->root))->problems());
     }
 
+    public function test_ignores_another_adr_in_a_supersession_link_target(): void
+    {
+        $this->project->write('docs/adr/0001-old.md', str_replace('[ADR-0002](0002-new.md)', '[ADR-0003](0003-newer.md)', self::ADR));
+        $this->project->write('docs/adr/0002-new.md', "# ADR-0002: New\n\n- **Status:** accepted\n- **Date:** 2026-12-19\n");
+        $this->project->write('docs/adr/0003-newer.md', "# ADR-0003: Newer\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** [ADR-0001](0001-old.md#ADR-0002)\n");
+
+        $this->assertSame([], (new DocumentationChecker($this->project->root))->problems());
+    }
+
+    public function test_accepts_supersession_of_an_adr_with_four_digits(): void
+    {
+        // PHP turns the array key "1000" into an integer, but not "0001".
+        $this->project->write('docs/adr/1000-old.md', "# ADR-1000: Old\n\n- **Status:** superseded by [ADR-1001](1001-new.md)\n- **Date:** 2026-12-18\n");
+        $this->project->write('docs/adr/1001-new.md', "# ADR-1001: New\n\n- **Status:** accepted\n- **Date:** 2026-12-19\n- **Supersedes:** [ADR-1000](1000-old.md)\n");
+
+        $this->assertSame([], (new DocumentationChecker($this->project->root))->problems());
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */
     public static function harmlessDocuments(): iterable
     {
         yield 'links in code' => ['README.md', "Write `[card](S-NNN.md)`.\n\n```\n[x](gone.md)\n```\n"];
+        yield 'link with code before an example' => ['README.md', 'Use [`x`](README.md), write `[card](S-NNN.md)`.'];
+        yield 'example after an escaped backslash' => ['README.md', '\\\\\\\\`[x](gone.md)`'];
+        yield 'escaped character between brackets' => ['README.md', '[x]\\`(gone.md)'];
+        yield 'code between brackets' => ['README.md', '[x]`a`(gone.md)'];
         yield 'README next to the ADRs' => ['docs/adr/README.md', '# Decisions'];
         yield 'rejected ADR' => ['docs/adr/0003-no.md', "# ADR-0003: No\n\n- **Status:** rejected\n- **Date:** 2026-12-20\n"];
     }
@@ -79,6 +101,10 @@ final class DocumentationTest extends TestCase
     public static function inconsistencies(): iterable
     {
         yield 'broken link' => ['README.md', '[x](docs/gone.md#part)', 'README.md: the link to docs/gone.md is broken.'];
+        yield 'broken link before other code' => ['README.md', 'See [`a`](gone.md) and run `b`.', 'README.md: the link to gone.md is broken.'];
+        yield 'broken link between escaped backticks' => ['README.md', '\\`[a](gone.md)\\`', 'README.md: the link to gone.md is broken.'];
+        yield 'broken link after an escaped backslash' => ['README.md', '\\\\\\\\`safe` [x](gone.md) `tail`', 'README.md: the link to gone.md is broken.'];
+        yield 'supersession without a link' => ['docs/adr/0003-newer.md', "# ADR-0003: Newer\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** ADR-0002\n", 'docs/adr/0002-new.md: the status must be "superseded by ADR-0003".'];
         yield 'unknown card in code' => ['src/Code.php', '<?php // TODO(S-999): finish', 'src/Code.php: S-999 does not exist.'];
         yield 'unknown ADR' => ['README.md', 'See ADR-0009.', 'README.md: ADR-0009 does not exist.'];
         yield 'unlisted card' => ['docs/sprints/S-102-second.md', str_replace('S-101', 'S-102', self::CARD), 'docs/sprints/S-102-second.md: the sprint README does not list this card.'];
@@ -89,6 +115,7 @@ final class DocumentationTest extends TestCase
         yield 'ADR without date' => ['docs/adr/0001-old.md', str_replace('2026-12-18', 'soon', self::ADR), 'docs/adr/0001-old.md: the date is missing.'];
         yield 'one-sided supersession' => ['docs/adr/0002-new.md', "# ADR-0002: New\n\n- **Status:** accepted\n- **Date:** 2026-12-19\n", 'docs/adr/0001-old.md: ADR-0002 does not name ADR-0001 under "Supersedes".'];
         yield 'superseded ADR still accepted' => ['docs/adr/0001-old.md', "# ADR-0001: Old\n\n- **Status:** accepted\n- **Date:** 2026-12-18\n", 'docs/adr/0001-old.md: the status must be "superseded by ADR-0002".'];
+        yield 'ADR superseded twice' => ['docs/adr/0003-newer.md', "# ADR-0003: Newer\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** [ADR-0001](0001-old.md)\n", 'docs/adr/0001-old.md: the status must be "superseded by ADR-0003".'];
         yield 'two cards with one number' => ['docs/sprints/S-101-again.md', self::CARD, 'docs/sprints/S-101-again.md: another file has the same number.'];
         yield 'two ADRs with one number' => ['docs/adr/0001-again.md', self::ADR, 'docs/adr/0001-again.md: another file has the same number.'];
         yield 'invalid JSON' => ['spec/data.json', '{', 'spec/data.json: invalid JSON, Syntax error.'];

@@ -28,7 +28,7 @@ Approved by the owner on 2026-12-20.
 
 `phpstan/phpstan` was already installed through Larastan and is now listed because our own rule uses it. zizmor runs only in CI and is not a Composer package.
 
-The latest release of `shipmonk/composer-dependency-analyser` is from 2025-11-25, but its repository had commits in December 2026, so it counts as maintained.
+The latest release of `shipmonk/composer-dependency-analyser` is from 2025-11-25. It still counts as maintained (checked on 2026-12-20): 18 commits in the last 12 months, the last one on 2026-12-08, with bug fixes waiting for a release, and 1.7 million downloads a month.
 
 ## Tools compared
 
@@ -39,6 +39,7 @@ Checked on Packagist and in the projects' documentation on 2026-12-20.
 | Deptrac, PHPArkitect | Not used. phpat covers two layers and runs inside PHPStan. |
 | Mago (`mago guard`, linter, analyzer) | Not used. One fast binary, but it would replace Larastan and PHPStan rules we already rely on. |
 | `gboquizosanchez/phpstan-code-limits`, `haspadar/phpstan-rules`, `orrison/meliorstan` | Not used. They could check size limits, but need PHP 8.3 or 8.4 and we test on 8.2. `SizeLimitsRule` does it instead. |
+| `icanhazstring/composer-unused` with `maglnet/composer-require-checker` | Not used. Together they find unused and undeclared packages, but not development packages used in production code, which `composer-dependency-analyser` also finds. They bring more packages, and they need PHP 8.3 and 8.4. |
 | `tomasvotruba/cognitive-complexity` | Not used. Abandoned. |
 | Infection | Later, when the extractors exist. Needs PHP 8.3. |
 | `roave/backward-compatibility-check` | Later, after the first release. There is no released API to compare with yet. |
