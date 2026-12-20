@@ -152,7 +152,7 @@ Fark adımı iki yola ayrılır: `sync` eksikleri indirip yazar, `check` yalnız
 | `BladeDirective` | `@svg('heroicon-o-home')`, `svg('...')` | `*.blade.php`, `*.php` |
 | `BladeString` | `icon="heroicon-o-home"` gibi bilinen önekli dizeler ([ADR-0004](adr/0004-blade-string-extractor.md)) | `*.blade.php` |
 | `PhpString` | `'heroicon-o-home'` gibi bilinen önekli dizeler | `*.php` (Blade hariç) |
-| `FilamentEnum` | `Heroicon::OutlinedHome`, `Heroicon::Home` | `*.php` |
+| `FilamentEnum` | `Heroicon::OutlinedHome`, `Heroicon::Home` | `*.blade.php`, `*.php` |
 | `Custom` | Config’te tanımlanan kalıp, örneğin `@icon('lock')` | Config’te belirtilen |
 | `Annotation` | `{{-- icons: lucide:sun lucide:moon --}}` veya `// icons: ...` | Tümü |
 

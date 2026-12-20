@@ -4,7 +4,7 @@
 
 ## Scope
 
-- Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, including imports with an alias and fully qualified names.
+- Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, including imports with an alias and fully qualified names, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`.
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
@@ -37,8 +37,11 @@ Unit tests per import form; a data test over all generated cases.
 
 S-101.
 
+## Decisions
+
+- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names.
+
 ## Open questions
 
 - Approve the `c`, `m`, `s` expansion? It writes three files per solid case.
 - How is the data kept current: a CI job against the latest Filament (as the design's risk table suggests) or a manual script?
-- Are Blade files included, as in `:icon="Heroicon::OutlinedHome"`? The design says `*.php`. The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute. Proposal: yes, because a missed name could be pruned; only the enum's names need to be found, without the tokenizer.

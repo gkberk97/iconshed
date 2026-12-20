@@ -5,7 +5,7 @@
 ## Scope
 
 - Prefix data for the first seven sets in `spec/`: Heroicons, Font Awesome, Lucide, Remix, Tabler, Phosphor, Bootstrap Icons. Each entry has the blade-icons prefix and its Iconify prefixes in order of preference, verified against the set packages.
-- A prefix provider that merges this data with prefixes passed in from the blade-icons config and the lock file.
+- A value object for the known prefixes. It merges the lists passed in, such as those from the blade-icons config and the lock file; choosing the lists is out of scope.
 - `PhpString`: strings with a known prefix in `*.php` except `*.blade.php`, such as `->icon('heroicon-o-home')`.
 - Dynamic forms such as `->icon(fn ...)` and `'heroicon-o-'.$name` are reported as dynamic.
 - Out of scope: mapping full names to Iconify names.
@@ -38,7 +38,7 @@ Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 
 
 ## Acceptance criteria
 
-- A string counts only if its prefix belongs to a set in use: `'line-through'` is not an icon.
+- A string counts only if its prefix is in the list passed in: `'line-through'` is not an icon.
 - A prefix matches only as a whole segment followed by `-`.
 - Strings in comments are not counted.
 - `PhpString` does not accept `*.blade.php` files ([ADR-0004](../adr/0004-blade-string-extractor.md)).
@@ -66,8 +66,9 @@ Approved by the owner on 2026-12-20.
   - Everything else is dynamic: a variable, a closure, a function or method call, a concatenation, and any other `X::NAME`. The tokenizer cannot tell an enum case from a constant of another class, so `Heroicon` is recognised by its import.
   - The icon names written inside a dynamic argument are also reported as exact.
 - **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.
+- **Prefix list:** the extractor receives the prefixes. The commands phase passes the sets in use, or all seven if there are none. Always passing all seven would make `'bi-weekly'` an icon in every project; passing only the sets in use would find nothing in a new project without a set package or lock file.
+- **`spec/` in the package:** `.gitattributes` keeps it out of the release. The card that first reads the prefix data at runtime changes that.
 
 ## Open questions
 
-- The scope merges the prefixes of all seven sets, but a string must count only if its set is in use. Merging everything makes `'bi-weekly'` an icon in every project; using only the sets in use finds nothing in a new project without a set package or lock file. Proposal: the extractor receives the prefixes, and the commands phase passes the sets in use, or all seven if there are none.
-- `.gitattributes` keeps `spec/` out of the released package. Proposal: ship the prefix data when code starts to read it at runtime.
+None.
