@@ -67,7 +67,7 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 - Never report a check as passed unless it was run.
 - HTTP is always faked (`Http::fake`, `Http::preventStrayRequests`); tests never reach Iconify.
 - The corpus (`research/`, `spec/` fixtures) is a regression suite: a change in scan output must be reviewed, not just re-snapshotted.
-- CI matrix: PHP 8.2-8.4 × Laravel 12-13 on Ubuntu, plus at least one Windows job.
+- CI matrix: PHP 8.2-8.4 × Laravel 11-13 on Ubuntu, plus at least one Windows job.
 
 ## Environment
 

@@ -74,7 +74,7 @@ v0.1, ikonları adla çağıran projelerin tamamını kapsar: Blade, PHP dizeler
 | Elle yazılmış `<svg>` bölümlerini sete taşıma | Kapsam dışı | Otomatik eşleme güvenilir değil |
 | Laravel dışı PHP projeleri | Kapsam dışı | Komutlar Artisan üzerinden çalışır |
 
-**Desteklenecek sürümler:** PHP 8.2+, Laravel 12-13. Laravel 11’in güvenlik desteği 12 Mart 2026’da bittiği için kapsam dışı; gerekçe [ADR-0001](adr/0001-support-laravel-12-and-later.md)’de.
+**Desteklenecek sürümler:** PHP 8.2+, Laravel 11-13. Laravel 11 artık güvenlik yaması almıyor; desteğin gerekçesi ve sınırları [ADR-0003](adr/0003-support-laravel-11.md)’te.
 
 ### Neden SVG: ikon fontuyla karşılaştırma
 
@@ -271,7 +271,7 @@ Performans hedefleri ilk ölçümle birlikte güncellenecek tahminlerdir: şu an
 - **Birim:** Her çıkarıcı için küçük Blade/PHP parçaları; Unicon PR’ında bulunan durumlar (ikonsuz dosya, `name` sırası, `{{ $icon }}`) dahil.
 - **Özellik:** Orchestra Testbench ile geçici bir uygulamada `sync`, `--prune`, `check`; Iconify istekleri `Http::fake` ile.
 - **Korpus:** 606 projenin tarama sonucu anlık görüntü olarak saklanır; tarama değişince fark görülür.
-- **CI matrisi:** PHP 8.2-8.4, Laravel 12-13, Ubuntu ve Windows. Windows işi yol ayraçlarını ve satır sonlarını yakalar.
+- **CI matrisi:** PHP 8.2-8.4, Laravel 11-13, Ubuntu ve Windows. Windows işi yol ayraçlarını ve satır sonlarını yakalar.
 
 ## Geliştirme ortamı
 
@@ -314,7 +314,7 @@ En büyük risk teknik değil: insanların set paketlerini kaldırıp bu akışa
 - [ ] Adı ayırmak: GitHub’da `gkberk97/iconshed` deposu ve Packagist’e ilk sürüm
 - [ ] Kütüphane bileşeninin adı (çalışma adı `<x-iconify>`; blade-icons’un `<x-icon>` bileşeniyle çakışmamalı)
 - [ ] Katı `Heroicon` enumunun hangi boyut adlarına açılacağı (Filament kaynağından doğrulanacak)
-- [x] Desteklenecek en eski Laravel sürümü: 12 ([ADR-0001](adr/0001-support-laravel-12-and-later.md))
+- [x] Desteklenecek en eski Laravel sürümü: 11 ([ADR-0003](adr/0003-support-laravel-11.md))
 - [ ] Iconify’daki SVG ile set paketindeki SVG aynı mı (7 sette ölçülecek)
 - [ ] Config dosyasının adı ve `keep` listesinin biçimi
 - [ ] Laravel Rust projelerinde ikonların nerede durduğu: şablon mu, JS bileşeni mi (kararlı sürümden sonra ölçülecek)

@@ -11,7 +11,7 @@ The plan, the measurements behind it and the open decisions are in the [design d
 ## Requirements
 
 - PHP 8.2+
-- Laravel 12 or 13
+- Laravel 11, 12 or 13. Laravel 11 no longer gets security fixes; we recommend 12 or later.
 
 ## License
 
