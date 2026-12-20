@@ -70,6 +70,26 @@ jobs:
       - run: composer check
       - run: composer audit
 
+  install:
+    name: Install in Laravel ${{ matrix.laravel }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Composer refuses a new Laravel 11 application (ADR-0003).
+        laravel: ['12', '13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: tests/EndToEnd/install.sh "$LARAVEL"
+        env:
+          LARAVEL: ${{ matrix.laravel }}
+
   workflows:
     name: zizmor
     runs-on: ubuntu-latest

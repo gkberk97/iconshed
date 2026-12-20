@@ -13,6 +13,7 @@
 | [S-107](S-107-corpus-tests.md) | Corpus test setup | S-101 to pin results; selection can start earlier | proposed |
 | [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
 | [S-109](S-109-static-analysis.md) | Local static analysis and architecture checks | - | approved, in progress |
+| [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | approved, in progress |
 
 Suggested order: S-101, S-109, S-103, S-102, S-104, S-105. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
@@ -39,3 +40,9 @@ Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-l
 - Build the prefix list: the sets in use, or the seven sets in `spec/` if there are none.
 - Add a config key for further sets, and let `sync` and `check` warn about names with the prefix of one of the seven sets that is not in the list.
 - Remove the `export-ignore` of the prefix data in `.gitattributes`, so that the released package contains it.
+
+Checks the commands phase must add, from [S-110](S-110-system-checks.md):
+
+- Run the commands in `tests/EndToEnd/install.sh` and check their exit codes.
+- Test that production makes no network request and that `--prune` deletes only files in the lock file.
+- Measure the time and memory targets of the design.
