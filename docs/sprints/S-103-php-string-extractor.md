@@ -42,8 +42,8 @@ Scan time, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcac
 
 | Files | Time | Peak memory |
 | --- | --- | --- |
-| 1,000 PHP (2.8 MB) | 275 ms | 17 MB |
-| 1,000 PHP and 1,000 Blade (6.7 MB) | 294 ms | 17 MB |
+| 1,000 PHP (2.8 MB) | 272 ms | 17 MB |
+| 1,000 PHP and 1,000 Blade (6.7 MB) | 299 ms | 17 MB |
 
 The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
 
@@ -73,10 +73,12 @@ Approved by the owner on 2026-12-20.
 
 - **Tokenizer** (`PhpToken::tokenize`), not regular expressions. It tells strings from comments, and all three methods are far below the 2 second target. The file check is added only if the real extractor needs it.
 - **No stricter rule for short prefixes for now.** The whole string must be an icon name and the set must be in use. The 47 different `fa*`, `ri` and `bi` names in the 30 projects all look like icons. `'bi-weekly'` in a project that uses Bootstrap Icons would still match; S-107 measures how often this happens.
-- **Dynamic calls:** `icon()` and every method ending in `Icon`, except getters (`get...Icon`). In the 30 projects, 45 such calls are `icon()` and 6 are `descriptionIcon`, `modalIcon` or `hintIcon`, which the fixed list in `research/scan.py` misses.
+- **Dynamic calls:** `icon()` and every method ending in `Icon`, except getters (`get...Icon`). Widened by the owner on 2026-12-20, because PHP ignores the case of method names: `icon` in any case, the ending `_icon` in any case, and no getter in any case (`GetIcon`, `get_icon`). `silicon()` and `seticon()` do not count. In the 30 projects, 45 such calls are `icon()` and 6 are `descriptionIcon`, `modalIcon` or `hintIcon`, which the fixed list in `research/scan.py` misses.
   - Only calls count (`->`, `?->` and `::`), not declarations such as `function icon($name)`. A call without arguments passes no icon.
   - The rules look at the values the icon argument can give, not at conditions. A ternary or `match` is not dynamic if every result is known, whatever its condition contains.
   - Known: a plain string, `null`, `true`, `false`, a case of Filament's `Heroicon` enum, and `self::NAME` or `ClassName::NAME` if the same file gives it a plain string.
+  - A string counts by its value, as PHP reads the escapes: `"bi-\x78"` is `bi-x`.
+  - A part of a name in a known argument, such as `'bi-'.$b` in `->icon('bi-'.$b ? 'x' : 'y')`, is not reported: it can only stand in a condition.
   - Everything else is dynamic: a variable, a closure, a function or method call, a concatenation, and any other `X::NAME`. The tokenizer cannot tell an enum case from a constant of another class, so `Heroicon` is recognised by its import.
   - The icon names written inside a dynamic argument are also reported as exact.
 - **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.

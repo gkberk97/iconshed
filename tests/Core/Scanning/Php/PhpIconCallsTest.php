@@ -32,6 +32,10 @@ final class PhpIconCallsTest extends TestCase
         yield 'static' => ['A::icon($b);', '$b'];
         yield 'method ending in Icon' => ['$a->descriptionIcon($b);', '$b'];
         yield 'setter' => ['$a->setIcon($b);', '$b'];
+        yield 'icon in capitals' => ['$a->ICON($b);', '$b'];
+        yield 'icon with a capital' => ['$a->Icon($b);', '$b'];
+        yield 'snake case' => ['$a->set_icon($b);', '$b'];
+        yield 'snake case in capitals' => ['$a->NAVIGATION_ICON($b);', '$b'];
         yield 'word that starts like a getter' => ['$a->getawayIcon($b);', '$b'];
         yield 'only the first argument' => ['$a->icon($b, $c);', '$b'];
         yield 'named argument' => ['$a->icon(size: $c, icon: $b);', '$b'];
@@ -40,8 +44,9 @@ final class PhpIconCallsTest extends TestCase
         yield 'comment in the argument' => ['$a->icon( /* c */ $b /* d */ );', '$b'];
 
         yield 'getter' => ['$a->getIcon($b);', null];
+        yield 'getter in other cases' => ['$a->GetIcon($b); $a->get_icon($b); $a->GET_ICON($b);', null];
         yield 'getter of another icon' => ['$a->getModalIcon($b);', null];
-        yield 'other method' => ['$a->iconColor($b); $a->silicon($b);', null];
+        yield 'other method' => ['$a->iconColor($b); $a->silicon($b); $a->LEXICON($b); $a->seticon($b);', null];
         yield 'variable method' => ['$a->$myIcon($b);', null];
         yield 'property' => ['$a->icon; $a->icon = ($b);', null];
         yield 'declaration' => ['function icon($b) {}', null];
@@ -199,6 +204,22 @@ final class PhpIconCallsTest extends TestCase
     public function test_fragment_as_a_known_argument_is_reported(): void
     {
         $this->assertEquals([IconUsage::dynamic("'bi-'", 'app/a.php', 1)], $this->usages("<?php \$a->icon('bi-');"));
+    }
+
+    public function test_fragment_in_a_condition_of_a_known_argument_is_not_reported(): void
+    {
+        $this->assertEquals(
+            [IconUsage::exact('bi-x', 'app/a.php', 1), IconUsage::exact('bi-y', 'app/a.php', 1)],
+            $this->usages("<?php \$a->icon('bi-'.\$b === \$c || \"bi-\$d\" ? 'bi-x' : 'bi-y');"),
+        );
+    }
+
+    public function test_fragment_as_a_result_of_a_known_argument_is_reported(): void
+    {
+        $this->assertEquals(
+            [IconUsage::dynamic("'bi-'", 'app/a.php', 1), IconUsage::dynamic("<<<X\nbi-\nX", 'app/a.php', 1)],
+            $this->usages("<?php \$a->icon(\$b ? 'bi-' : <<<X\nbi-\nX);"),
+        );
     }
 
     public function test_reports_a_dynamic_call_inside_another_one(): void

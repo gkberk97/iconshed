@@ -23,7 +23,12 @@ final readonly class PhpStringExtractor implements Extractor
 
     private const EXPRESSION_END = [';', ',', ')', ']', '}', '?', ':', T_DOUBLE_ARROW, T_COALESCE, T_CLOSE_TAG];
 
-    public function __construct(private KnownPrefixes $prefixes) {}
+    private StringEscapes $escapes;
+
+    public function __construct(private KnownPrefixes $prefixes)
+    {
+        $this->escapes = new StringEscapes;
+    }
 
     public function supports(string $path): bool
     {
@@ -74,24 +79,27 @@ final readonly class PhpStringExtractor implements Extractor
         $tokens = new PhpTokens(PhpToken::tokenize($file->contents), $file->contents);
         $calls = new IconCalls($tokens);
         $usages = [];
-        $dynamicUntil = 0;
+        $reportedUntil = 0;
+        $knownUntil = 0;
 
         for ($index = 0; $index < $tokens->count; $index++) {
-            $argument = $calls->dynamicArgumentAt($index);
+            [$start, $end, $isDynamic] = $calls->argumentAt($index) ?? [0, 0, false];
 
-            if ($argument !== null) {
-                $usages[] = IconUsage::dynamic($tokens->source(...$argument), $file->path, $this->lineOf($file, $tokens, $index));
-                $dynamicUntil = max($dynamicUntil, $argument[1]);
+            if ($isDynamic) {
+                $usages[] = IconUsage::dynamic($tokens->source($start, $end), $file->path, $this->lineOf($file, $tokens, $index));
+                $reportedUntil = max($reportedUntil, $end);
             }
 
+            $knownUntil = $isDynamic ? $knownUntil : max($knownUntil, $end);
             $found = $this->nameOrFragmentAt($tokens, $index);
 
             if (is_string($found)) {
                 $usages[] = IconUsage::exact($found, $file->path, $this->lineOf($file, $tokens, $index));
-            } elseif ($found !== null && $index >= $dynamicUntil) {
-                // A fragment inside a reported argument or concatenation is not reported again.
-                $usages[] = IconUsage::dynamic($tokens->source(...$found), $file->path, $this->lineOf($file, $tokens, $index));
-                $dynamicUntil = $found[1];
+            } elseif ($found !== null && $index >= $reportedUntil && ! ($found[2] && $index < $knownUntil)) {
+                // Not reported again: a fragment inside a reported argument or concatenation. Not reported at all:
+                // a part of a string in a known argument, which can only be in a condition.
+                $usages[] = IconUsage::dynamic($tokens->source($found[0], $found[1]), $file->path, $this->lineOf($file, $tokens, $index));
+                $reportedUntil = $found[1];
             }
         }
 
@@ -104,42 +112,59 @@ final readonly class PhpStringExtractor implements Extractor
     }
 
     /**
-     * @return string|array{int, int}|null An icon name, or the range of an expression that starts with a part of one.
+     * @return string|array{int, int, bool}|null An icon name, or the range of an expression that starts with a part
+     *                                           of one and whether the string continues after that part.
      */
     private function nameOrFragmentAt(PhpTokens $tokens, int $index): string|array|null
     {
+        $text = $this->textAt($tokens, $index);
+
+        if ($text === null || ! $this->prefixes->startsName($text)) {
+            return null;
+        }
+
         $isSimple = $tokens->is($index, T_CONSTANT_ENCAPSED_STRING);
-
-        // In a string with variables, a text follows the opening quote but never the closing one.
-        if (! $isSimple && ! ($tokens->is($index, '"', T_START_HEREDOC) && $tokens->is($index + 1, T_ENCAPSED_AND_WHITESPACE))) {
-            return null;
-        }
-
-        $text = $isSimple
-            ? substr(ltrim($tokens->all[$index]->text, 'bB'), 1, -1)
-            : $tokens->all[$index + 1]->text;
-
-        if ($tokens->is($index, T_START_HEREDOC)) {
-            $text = trim($text);
-        }
-
-        if (! $this->prefixes->startsName($text)) {
-            return null;
-        }
-
         $last = $isSimple ? $index : $tokens->closingOf($index) ?? $tokens->count - 1;
         $isContinued = $tokens->is($last + 1, '.');
 
         if ($isContinued || (! $isSimple && $last !== $index + 2)) {
             $end = $isContinued ? $tokens->find($last + 1, $tokens->count, ...self::EXPRESSION_END) : $last + 1;
 
-            return [$index, $end ?? $tokens->count];
+            return [$index, $end ?? $tokens->count, true];
         }
 
         return match (true) {
             $this->prefixes->isName($text) => $text,
-            $this->prefixes->isFragment($text) => [$index, $last + 1],
+            $this->prefixes->isFragment($text) => [$index, $last + 1, false],
             default => null,
+        };
+    }
+
+    /**
+     * The value of a string literal up to its first variable, or null if no string starts here.
+     */
+    private function textAt(PhpTokens $tokens, int $index): ?string
+    {
+        $token = $tokens->all[$index];
+
+        if ($token->is(T_CONSTANT_ENCAPSED_STRING)) {
+            $text = substr(ltrim($token->text, 'bB'), 1, -1);
+
+            return str_ends_with($token->text, "'") ? $this->escapes->inSingleQuotes($text) : $this->escapes->inDoubleQuotes($text);
+        }
+
+        // In a string with variables, a text follows the opening quote but never the closing one.
+        if (! $tokens->is($index, '"', T_START_HEREDOC) || ! $tokens->is($index + 1, T_ENCAPSED_AND_WHITESPACE)) {
+            return null;
+        }
+
+        $text = $tokens->all[$index + 1]->text;
+
+        return match (true) {
+            ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text),
+            // A nowdoc has no escapes.
+            str_contains($token->text, "'") => trim($text),
+            default => trim($this->escapes->inDoubleQuotes($text)),
         };
     }
 }

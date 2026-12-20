@@ -17,17 +17,14 @@ final readonly class IconCalls
     }
 
     /**
-     * @return array{int, int}|null The range of the argument, or null if this is not the method name of such a call.
+     * @return array{int, int, bool}|null Start and end of the icon argument and whether it is dynamic,
+     *                                    or null if this is not the method name of an icon call.
      */
-    public function dynamicArgumentAt(int $index): ?array
+    public function argumentAt(int $index): ?array
     {
-        if (! $this->isIconMethod($index)) {
-            return null;
-        }
+        $argument = $this->isIconMethod($index) ? $this->iconArgument($index + 1) : null;
 
-        $argument = $this->iconArgument($index + 1);
-
-        return $argument === null || $this->knownResults->has(...$argument) ? null : $argument;
+        return $argument === null ? null : [...$argument, ! $this->knownResults->has(...$argument)];
     }
 
     private function isIconMethod(int $index): bool
@@ -35,7 +32,8 @@ final readonly class IconCalls
         return $this->tokens->is($index, T_STRING)
             && $this->tokens->is($index + 1, '(')
             && $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)
-            && preg_match('/^(?:icon|(?!get[A-Z]).*Icon)$/D', $this->tokens->all[$index]->text) === 1;
+            // "icon" in any case, or an end such as "Icon" or "_icon", but not a getter such as "getIcon" or "get_icon".
+            && preg_match('/^(?:(?i:icon)|(?!(?i:get)[A-Z_]).*(?:Icon|_(?i:icon)))$/', $this->tokens->all[$index]->text) === 1;
     }
 
     /**

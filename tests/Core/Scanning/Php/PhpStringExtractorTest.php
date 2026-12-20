@@ -56,6 +56,11 @@ final class PhpStringExtractorTest extends TestCase
         yield 'default value' => ["function f(\$icon = 'bi-house') {}", ['1 exact bi-house']];
         yield 'heredoc' => ["\$a =\n<<<X\n  heroicon-o-home\n  X;", ['2 exact heroicon-o-home']];
         yield 'nowdoc' => ["\$a = <<<'X'\nheroicon-o-home\nX;", ['1 exact heroicon-o-home']];
+        yield 'escapes in double quotes' => ['$a = ["bi-\x78", "bi-\170", "\u{62}i-x", "bi-\u{0078}", "bi-\170\x", "bi-\570"];', ['1 exact bi-x', '1 exact bi-x', '1 exact bi-x', '1 exact bi-x', '1 exact bi-x']];
+        yield 'escapes in single quotes' => ["\$a = ['bi-\\x78', 'bi-\\\\x'];", []];
+        yield 'escapes in a heredoc' => ["\$a = <<<X\nbi-\\x78\nX;", ['1 exact bi-x']];
+        yield 'no escapes in a nowdoc' => ["\$a = <<<'X'\nbi-\\x78\nX;", []];
+        yield 'escapes that give no name' => ['$a = ["bi-\u{e9}", "bi-\n", "bi-\\x", "bi-\$x", "bi-\q"];', []];
         yield 'empty heredoc' => ["\$a = <<<X\nX; \$b = 'bi-x';", ['2 exact bi-x']];
         yield 'windows line endings' => ["\r\n\r\n\$a = 'bi-x';", ['3 exact bi-x']];
         yield 'invalid utf-8 elsewhere' => ["\$a = \"\xF0\"; \$b = 'bi-x';", ['1 exact bi-x']];
@@ -94,6 +99,8 @@ final class PhpStringExtractorTest extends TestCase
         yield 'interpolation in a binary string' => ['$a = b"bi-$b";', ['1 dynamic b"bi-$b"']];
         yield 'interpolation in a heredoc' => ["\$a = <<<X\n  bi-\$b\n  X;", ["1 dynamic <<<X\n  bi-\$b\n  X"]];
         yield 'names inside an interpolation' => ['$a = "x {$b["bi-x"]} {$c["bi-$d"]}";', ['1 exact bi-x', '1 dynamic "bi-$d"']];
+        yield 'escaped fragment' => ['$a = "bi-\x2d".$b; $c = "bi-\55";', ['1 dynamic "bi-\x2d".$b', '1 dynamic "bi-\55"']];
+        yield 'interpolation after an escape' => ['$a = "\x62i-$b";', ['1 dynamic "\x62i-$b"']];
         yield 'interpolation without a prefix' => ['$a = "$b bi-x"; $c = "{$d}-bi-x";', []];
         yield 'interpolated sentence' => ['$a = "bi-weekly report $b";', []];
     }
