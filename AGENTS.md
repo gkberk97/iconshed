@@ -37,11 +37,12 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 - `final` classes by default; `readonly` value objects for scan results and lock entries; no mutable static state.
 - Constructor injection; no facades or global helpers inside `src/Core/`.
 - Full parameter, property and return types; no `mixed` without a reason in a comment.
-- Format with Pint (`composer format`); static analysis with PHPStan/Larastan (`composer lint`) at the level set in `phpstan.neon`. Both must pass in CI.
+- `composer check` runs every local check: Composer file, Pint, PHPStan/Larastan, architecture rules, dependencies and tests. It must pass before a push and in CI. `composer format` fixes the formatting; `composer hooks` runs the check before each push.
+- Do not add a PHPStan baseline. Architecture rules live in `tests/Architecture/`; change them only with a card or ADR.
 - Names say what they do (`FilamentEnumExtractor`, not `Helper`). Comments explain why, not what.
 - Booleans start with `is`, `has`, `can` or `should`; functions start with a verb; units go in the name (`timeoutSeconds`).
 - Use enums instead of groups of boolean flags. Name constants; no magic values.
-- Size limits: function body 40 lines, 4 parameters, 3 levels of nesting, 300 lines per file (tests excluded). Split when exceeded.
+- Size limits: function body 40 lines, 4 parameters, 3 levels of nesting, 300 lines per file (tests excluded). Split when exceeded. `SizeLimitsRule` enforces this for `src/`.
 - No dead code, no commented-out code. A `TODO` names its card: `TODO(S-101): ...`.
 - Any exception to these rules, including a PHPStan ignore, has the narrowest scope and a comment: `// standards-exception(<rule>): <reason>, <card or ADR>`.
 

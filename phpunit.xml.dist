@@ -6,6 +6,10 @@
          colors="true"
          failOnRisky="true"
          failOnWarning="true">
+    <php>
+        <!-- Testing a PHPStan rule starts PHPStan. -->
+        <ini name="memory_limit" value="512M"/>
+    </php>
     <testsuites>
         <testsuite name="iconshed">
             <directory>tests</directory>

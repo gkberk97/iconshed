@@ -1,11 +1,35 @@
 includes:
     - vendor/larastan/larastan/extension.neon
+    - vendor/phpat/phpat/extension.neon
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/shipmonk/dead-code-detector/rules.neon
 
 parameters:
-    level: 8
+    level: 10
     paths:
         - src
         - config
         - tests
+    excludePaths:
+        - tests/Architecture/Fixtures
     configDirectories:
         - config
+    strictRules:
+        # Style only: $this->assertSame() and "a ?: b" are used on purpose.
+        dynamicCallOnStaticMethod: false
+        disallowedShortTernary: false
+
+services:
+    -
+        class: Iconshed\Tests\Architecture\LayerRules
+        tags:
+            - phpat.test
+    -
+        class: Iconshed\Tests\Architecture\SizeLimitsRule
+        arguments:
+            directory: %currentWorkingDirectory%/src
+        tags:
+            - phpstan.rules.rule

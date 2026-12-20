@@ -17,10 +17,18 @@
         "illuminate/support": "^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
+        "ext-tokenizer": "*",
         "larastan/larastan": "^3.1",
         "laravel/pint": "^1.18",
         "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",
-        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
+        "phpat/phpat": "^0.12",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "shipmonk/dead-code-detector": "^1.0"
     },
     "autoload": {
         "psr-4": {
@@ -42,7 +50,16 @@
     "scripts": {
         "test": "phpunit",
         "format": "pint",
-        "lint": "phpstan analyse"
+        "lint": "phpstan analyse",
+        "deps": "composer-dependency-analyser",
+        "check": [
+            "@composer validate --strict",
+            "pint --test",
+            "@lint",
+            "@deps",
+            "@test"
+        ],
+        "hooks": "git config core.hooksPath .githooks"
     },
     "config": {
         "sort-packages": true
