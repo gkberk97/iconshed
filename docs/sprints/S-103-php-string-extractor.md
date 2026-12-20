@@ -43,7 +43,7 @@ Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 
 - Strings in comments are not counted.
 - The reported line is where the string with the icon name starts, or where the method name of a dynamic call stands. [S-102](S-102-blade-extractors.md) needs this to remove duplicates.
 - `PhpString` does not accept `*.blade.php` files ([ADR-0004](../adr/0004-blade-string-extractor.md)).
-- `composer.json` requires `ext-tokenizer`.
+- `composer.json` lists `ext-tokenizer` under `require`; S-109 added it under `require-dev`.
 - Scan time is measured (5 runs, median, environment recorded) and compared with the target: 1,000 Blade and 1,000 PHP files in under 2 seconds.
 
 ## Tests
