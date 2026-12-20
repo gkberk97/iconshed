@@ -7,7 +7,8 @@
 - Read `docs/design.md` and the current card in `docs/sprints/` before changing code.
 - Use Context7 for library documentation; say which docs you checked when you rely on them.
 - For changes touching more than three files, outline the plan first and wait for approval.
-- Run `composer check` before declaring a task done, and report its results.
+- At the start of a session, run `git config core.hooksPath`. If it is not `.githooks`, run `composer hooks`, so that every push is checked.
+- Run `composer check` after each finished step and before declaring a task done, and report its results. Fix what it finds; never push with `--no-verify`.
 - **Independent review, every session.** Before the closing report, have a fresh subagent on Fable (`model: "fable"`) review the session's work. After hard or complex work, do it right away instead of waiting for the end of the session.
   - Give the reviewer the diff, the card and the relevant rules. Do not give it your conclusions or your own list of suspected problems.
   - Check every finding against the code. Fix the valid ones, with a test where behaviour changes, then rerun all checks. Report rejected findings with the reason.

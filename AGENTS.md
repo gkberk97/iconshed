@@ -38,6 +38,7 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 - Constructor injection; no facades or global helpers inside `src/Core/`.
 - Full parameter, property and return types; no `mixed` without a reason in a comment.
 - `composer check` runs every local check: Composer file, Pint, PHPStan/Larastan, architecture rules, dependencies and tests. It must pass before a push and in CI. `composer format` fixes the formatting; `composer hooks` runs the check before each push.
+- Merge only when every CI job has passed. A local pass is not enough: it covers one PHP version and the newest packages.
 - `tests/EndToEnd/install.sh` installs the last commit into a new Laravel application. It needs the network, so it runs in CI and not in `composer check`. Run it after changing `composer.json`, `.gitattributes`, the service provider or the config.
 - Do not add a PHPStan baseline. Architecture rules live in `tests/Architecture/`; change them only with a card or ADR.
 - Names say what they do (`FilamentEnumExtractor`, not `Helper`). Comments explain why, not what.
@@ -56,7 +57,8 @@ iconshed is an open-source Laravel package: use any Iconify icon by name, write 
 ### Dependencies
 
 - Licenses: MIT, Apache-2.0, BSD, ISC or Zlib. No GPL or AGPL.
-- Maintained within the last 12 months and clean in `composer audit`.
+- Maintained, and clean in `composer audit`. Maintained means a release, or changes by its maintainers that are more than routine updates, within the last 12 months, and not abandoned or archived.
+- Works with every PHP and Laravel version in the CI matrix, also when it is only a development dependency.
 - Do not add a package for something we can write in about 50 lines.
 
 ## Testing
