@@ -21,6 +21,9 @@ final readonly class PhpStringExtractor implements Extractor
     /** Running out of memory cannot be caught. Tokens of the densest file of this size took 94 MB, see S-103. */
     private const MAX_BYTES = 512 * 1024;
 
+    /** Longer expressions are shortened: nested calls repeat each other's text and could fill the memory. */
+    private const MAX_EXPRESSION_BYTES = 200;
+
     private const EXPRESSION_END = [';', ',', ')', ']', '}', '?', ':', T_DOUBLE_ARROW, T_COALESCE, T_CLOSE_TAG];
 
     private StringEscapes $escapes;
@@ -79,26 +82,27 @@ final readonly class PhpStringExtractor implements Extractor
         $tokens = new PhpTokens(PhpToken::tokenize($file->contents), $file->contents);
         $calls = new IconCalls($tokens);
         $usages = [];
-        $reportedUntil = 0;
-        $known = [0, 0];
+        $reported = [];
+        $known = [0, 0, []];
 
         for ($index = 0; $index < $tokens->count; $index++) {
-            [$start, $end, $isDynamic] = $calls->argumentAt($index) ?? [0, 0, false];
+            [$start, $end, $results] = $calls->argumentAt($index) ?? [0, 0, []];
 
-            if ($isDynamic) {
-                $usages[] = IconUsage::dynamic($tokens->source($start, $end), $file->path, $this->lineOf($file, $tokens, $index));
-                $reportedUntil = max($reportedUntil, $end);
+            if ($results === null) {
+                $usages[] = $this->dynamic($file, $tokens, $index, [$start, $end]);
+                $reported[] = [$start, $end];
+            } elseif ($end > $known[1]) {
+                $known = [$start, $end, $results];
             }
 
-            $known = $isDynamic || $end <= $known[1] ? $known : [$start, $end];
             $found = $this->nameOrFragmentAt($tokens, $index);
 
             if (is_string($found)) {
                 $usages[] = IconUsage::exact($found, $file->path, $this->lineOf($file, $tokens, $index));
-            } elseif ($found !== null && $index >= $reportedUntil && ! ($found[2] && $this->isInCondition($tokens, $known, $index))) {
-                // Not reported again: a fragment inside a reported argument or concatenation.
-                $usages[] = IconUsage::dynamic($tokens->source($found[0], $found[1]), $file->path, $this->lineOf($file, $tokens, $index));
-                $reportedUntil = $found[1];
+            } elseif ($found !== null && ! $this->isAccountedFor($tokens, $index, $reported, $known)) {
+                $range = [$index, $this->fragmentEnd($tokens, $found)];
+                $usages[] = $this->dynamic($file, $tokens, $index, $range);
+                $reported[] = $range;
             }
         }
 
@@ -106,14 +110,27 @@ final readonly class PhpStringExtractor implements Extractor
     }
 
     /**
-     * Whether a part of a string can only be in a condition: the results of a known argument are plain values.
-     * Inside brackets it could also reach an icon in another way, such as "svg('bi-'.$b)" or "($i = 'bi-'.$b)".
+     * A fragment needs no report of its own if it is a direct part of an expression already reported,
+     * or of a known icon argument without being one of its results: then it can only be in a condition.
+     * Inside brackets it can still reach an icon in another way, such as "svg('bi-'.$b)" or "($i = 'bi-'.$b)".
      *
-     * @param  array{int, int}  $known  The range of the last known icon argument.
+     * @param  list<array{int, int}>  $reported
+     * @param  array{int, int, list<int>}  $known  The last known icon argument and the first token of each result.
      */
-    private function isInCondition(PhpTokens $tokens, array $known, int $index): bool
+    private function isAccountedFor(PhpTokens $tokens, int $index, array $reported, array $known): bool
     {
-        [$position, $end] = $known;
+        foreach ($reported as [$start, $end]) {
+            if ($this->isDirectlyIn($tokens, $start, $end, $index)) {
+                return true;
+            }
+        }
+
+        return ! in_array($index, $known[2], true) && $this->isDirectlyIn($tokens, $known[0], $known[1], $index);
+    }
+
+    private function isDirectlyIn(PhpTokens $tokens, int $start, int $end, int $index): bool
+    {
+        $position = $start;
 
         while ($position < $index && $position < $end) {
             $position = ($tokens->closingOf($position) ?? $position) + 1;
@@ -122,14 +139,32 @@ final readonly class PhpStringExtractor implements Extractor
         return $position === $index && $index < $end;
     }
 
+    /**
+     * @param  array{int, bool}  $fragment
+     */
+    private function fragmentEnd(PhpTokens $tokens, array $fragment): int
+    {
+        [$last, $isContinued] = $fragment;
+
+        return $isContinued ? $tokens->find($last + 1, $tokens->count, ...self::EXPRESSION_END) ?? $tokens->count : $last + 1;
+    }
+
+    /**
+     * @param  array{int, int}  $range
+     */
+    private function dynamic(SourceFile $file, PhpTokens $tokens, int $at, array $range): IconUsage
+    {
+        return IconUsage::dynamic($tokens->source(...[...$range, self::MAX_EXPRESSION_BYTES]), $file->path, $this->lineOf($file, $tokens, $at));
+    }
+
     private function lineOf(SourceFile $file, PhpTokens $tokens, int $index): int
     {
         return $file->lineAt($tokens->all[$index]->pos);
     }
 
     /**
-     * @return string|array{int, int, bool}|null An icon name, or the range of an expression that starts with a part
-     *                                           of one and whether the string continues after that part.
+     * @return string|array{int, bool}|null An icon name; for a part of one the last token of its string and
+     *                                      whether a concatenation continues it; null for other tokens.
      */
     private function nameOrFragmentAt(PhpTokens $tokens, int $index): string|array|null
     {
@@ -143,15 +178,10 @@ final readonly class PhpStringExtractor implements Extractor
         $last = $isSimple ? $index : $tokens->closingOf($index) ?? $tokens->count - 1;
         $isContinued = $tokens->is($last + 1, '.');
 
-        if ($isContinued || (! $isSimple && $last !== $index + 2)) {
-            $end = $isContinued ? $tokens->find($last + 1, $tokens->count, ...self::EXPRESSION_END) : $last + 1;
-
-            return [$index, $end ?? $tokens->count, true];
-        }
-
         return match (true) {
+            $isContinued || (! $isSimple && $last !== $index + 2) => [$last, $isContinued],
             $this->prefixes->isName($text) => $text,
-            $this->prefixes->isFragment($text) => [$index, $last + 1, false],
+            $this->prefixes->isFragment($text) => [$last, false],
             default => null,
         };
     }
@@ -179,8 +209,27 @@ final readonly class PhpStringExtractor implements Extractor
         return match (true) {
             ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text),
             // A nowdoc has no escapes.
-            str_contains($token->text, "'") => trim($text),
-            default => $this->escapes->inDoubleQuotes(trim($text)),
+            str_contains($token->text, "'") => $this->heredocText($tokens, $index),
+            default => $this->escapes->inDoubleQuotes($this->heredocText($tokens, $index)),
         };
+    }
+
+    /**
+     * The text after "<<<" without what PHP removes: the indentation of the closing marker on each line,
+     * and the line break before it.
+     */
+    private function heredocText(PhpTokens $tokens, int $index): string
+    {
+        $closing = $tokens->closingOf($index);
+        $text = $tokens->all[$index + 1]->text;
+
+        if ($closing === $index + 2) {
+            $text = (string) preg_replace('/\r?\n$/D', '', $text);
+        }
+
+        $marker = $closing === null ? '' : $tokens->all[$closing]->text;
+        $indentation = substr($marker, 0, strspn($marker, " \t"));
+
+        return $indentation === '' ? $text : (string) preg_replace('/^'.preg_quote($indentation, '/').'/m', '', $text);
     }
 }

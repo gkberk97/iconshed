@@ -87,14 +87,15 @@ final readonly class PhpTokens
     }
 
     /**
-     * The source code of a range that is not empty.
+     * The source code of a range that is not empty, shortened to the given length followed by "...".
      */
-    public function source(int $start, int $end): string
+    public function source(int $start, int $end, int $maxBytes): string
     {
         $from = $this->all[$start]->pos;
         $last = $this->all[$end - 1];
+        $length = $last->pos + strlen($last->text) - $from;
 
-        return substr($this->source, $from, $last->pos + strlen($last->text) - $from);
+        return $length <= $maxBytes ? substr($this->source, $from, $length) : substr($this->source, $from, $maxBytes).'...';
     }
 
     /**
@@ -111,6 +112,7 @@ final readonly class PhpTokens
         $starts = array_merge(...array_values($openings));
         $closings = [];
         $open = [];
+        $openCounts = [];
 
         foreach ($this->all as $index => $token) {
             $isQuote = $token->id === ord('"');
@@ -119,7 +121,8 @@ final readonly class PhpTokens
             // The same character opens and closes a string: it closes one only if nothing else is open in it.
             if (in_array($token->id, $starts, true) || ($isQuote && ! $this->is(end($open) === false ? -1 : end($open), '"'))) {
                 $open[] = $index;
-            } elseif ($closes !== null && ($opening = $this->takeOpening($open, $closes)) !== null) {
+                $openCounts[$token->id] = ($openCounts[$token->id] ?? 0) + 1;
+            } elseif ($closes !== null && ($opening = $this->takeOpening($open, $openCounts, $closes)) !== null) {
                 $closings[$opening] = $index;
             }
         }
@@ -128,19 +131,24 @@ final readonly class PhpTokens
     }
 
     /**
-     * Skips brackets that a file with a syntax error leaves open.
+     * Skips brackets that a file with a syntax error leaves open. The counts of open brackets by kind
+     * spare a search when none of the kinds is open; each skipped bracket is dropped, so the work stays linear.
      *
      * @param  list<int>  $open
+     * @param  array<int, int>  $openCounts
      * @param  list<int>  $kinds
      */
-    private function takeOpening(array &$open, array $kinds): ?int
+    private function takeOpening(array &$open, array &$openCounts, array $kinds): ?int
     {
-        for ($position = count($open) - 1; $position >= 0; $position--) {
-            if ($this->is($open[$position], ...$kinds)) {
-                return array_splice($open, $position)[0];
-            }
+        if (array_sum(array_intersect_key($openCounts, array_flip($kinds))) === 0) {
+            return null;
         }
 
-        return null;
+        do {
+            $opening = (int) array_pop($open);
+            $openCounts[$this->all[$opening]->id]--;
+        } while (! $this->is($opening, ...$kinds));
+
+        return $opening;
     }
 }

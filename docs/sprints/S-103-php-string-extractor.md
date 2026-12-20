@@ -42,8 +42,8 @@ Scan time, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcac
 
 | Files | Time | Peak memory |
 | --- | --- | --- |
-| 1,000 PHP (2.8 MB) | 282 ms | 17 MB |
-| 1,000 PHP and 1,000 Blade (6.7 MB) | 297 ms | 17 MB |
+| 1,000 PHP (2.8 MB) | 269 ms | 17 MB |
+| 1,000 PHP and 1,000 Blade (6.7 MB) | 290 ms | 17 MB |
 
 The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
 
@@ -78,7 +78,8 @@ Approved by the owner on 2026-12-20.
   - The rules look at the values the icon argument can give, not at conditions. A ternary or `match` is not dynamic if every result is known, whatever its condition contains.
   - Known: a plain string, `null`, `true`, `false`, a case of Filament's `Heroicon` enum, and `self::NAME` or `ClassName::NAME` if the same file gives it a plain string.
   - A string counts by its value, as PHP reads the escapes: `"bi-\x78"` is `bi-x`.
-  - A part of a name in a known argument, such as `'bi-'.$b` in `->icon('bi-'.$b ? 'x' : 'y')`, is not reported: it can only stand in a condition. Inside brackets it is reported, because a call or an assignment there can still pass it to an icon, as in `svg('bi-'.$b)`.
+  - A part of a name in a known argument that is not one of its results, such as `'bi-'.$b` in `->icon('bi-'.$b ? 'x' : 'y')`, is not reported: it can only stand in a condition. Inside brackets it is reported, because a call or an assignment there can still pass it to an icon, as in `svg('bi-'.$b)`.
+  - The expression of a dynamic usage is cut after 200 bytes. Nested calls repeat each other's text and could otherwise fill the memory.
   - Everything else is dynamic: a variable, a closure, a function or method call, a concatenation, and any other `X::NAME`. The tokenizer cannot tell an enum case from a constant of another class, so `Heroicon` is recognised by its import.
   - The icon names written inside a dynamic argument are also reported as exact.
 - **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.

@@ -17,14 +17,15 @@ final readonly class IconCalls
     }
 
     /**
-     * @return array{int, int, bool}|null Start and end of the icon argument and whether it is dynamic,
-     *                                    or null if this is not the method name of an icon call.
+     * @return array{int, int, list<int>|null}|null Start and end of the icon argument and the first token of each
+     *                                              result, null if a result is dynamic; null if this is not the method
+     *                                              name of an icon call.
      */
     public function argumentAt(int $index): ?array
     {
         $argument = $this->isIconMethod($index) ? $this->iconArgument($index + 1) : null;
 
-        return $argument === null ? null : [...$argument, ! $this->knownResults->has(...$argument)];
+        return $argument === null ? null : [...$argument, $this->knownResults->resultsOf(...$argument)];
     }
 
     private function isIconMethod(int $index): bool

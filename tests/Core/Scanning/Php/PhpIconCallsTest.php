@@ -73,7 +73,7 @@ final class PhpIconCallsTest extends TestCase
             "\$b ? 'bi-x' : null", "\$b ? 'bi-x' : (\$c ? 'bi-y' : 'bi-z')", "\$b ? \$c ? 'x' : 'y' : 'z'", "'bi-x' ?: 'bi-y'",
             "\$b->c(fn (): ?int => 1) === 'd' ? 'bi-x' : 'bi-y'", "static::isOpen() ? 'bi-x' : 'bi-y'", "\"\$b?\" ? 'x' : 'y'",
             "match (\$b) { 1, 2 => 'bi-x', \$c->d() => null, default => \$e ? 'y' : 'z' }", 'match (true) { default => throw new A($b) }',
-            "\$b ? 'bi-x' : throw new A",
+            "\$b ? 'bi-x' : throw new A", "<<<'X'\nX",
         ];
         $dynamic = [
             '$b', '$this->b', 'b()', 'B::c()', 'self::b()', 'B', "'bi-' . \$b", "'bi-x' . 'y'", '"bi-$b"', "\$b ?? 'bi-x'", "\$b ?: 'bi-x'",
@@ -143,6 +143,12 @@ final class PhpIconCallsTest extends TestCase
         yield 'argument named class' => ["class A { const B = 'x'; function c() { d(class: 1); if (1) { \$this->icon(self::B); } } }", null];
         yield 'class name before a block' => ["class A { const B = 'x'; function c() { if (D::class) { \$this->icon(self::B); } } }", null];
         yield 'trait used by a class' => ["trait A { const B = 'x'; } class C { use A; function c() { \$this->icon(A::B); } }", null];
+        yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
+        yield 'full name in the global namespace' => ["class A { const B = 'x'; } \$a->icon(\\A::B);", null];
+        yield 'alias of a class in the file' => ["namespace App; use App\\A as C; class A { const B = 'x'; } \$a->icon(C::B);", null];
+        yield 'full name of a class elsewhere' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\Other\\A::B);", '\\Other\\A::B'];
+        yield 'class of a sub-namespace' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\Sub\\A::B);", '\\App\\Sub\\A::B'];
+        yield 'full name with two namespaces' => ["namespace App { class A { const B = 'x'; } } namespace N { \$a->icon(\\App\\A::B); }", '\\App\\A::B'];
         yield 'same class name in two namespaces' => ["namespace M { class A { const B = 'x'; } } namespace N { class A { const B = C; } \$a->icon(A::B); }", 'A::B'];
     }
 
@@ -213,6 +219,26 @@ final class PhpIconCallsTest extends TestCase
             [IconUsage::exact('bi-x', 'app/a.php', 1), IconUsage::exact('bi-y', 'app/a.php', 1)],
             $this->usages("<?php \$a->icon('bi-'.\$b === \$c || \"bi-\$d\" ? 'bi-x' : 'bi-y');"),
         );
+    }
+
+    public function test_whole_fragment_in_a_condition_is_not_reported(): void
+    {
+        $this->assertSame([], $this->dynamicUsages("\$a->icon(\$b === 'bi-' ? 'bi-x' : 'bi-y');"));
+    }
+
+    public function test_fragment_inside_brackets_of_a_known_argument_is_reported(): void
+    {
+        // A condition of a match arm stands in its braces, like a call. Reporting it is the safe side.
+        $this->assertSame(["'bi-'"], $this->dynamicUsages("\$a->icon(match (\$b) { 'bi-' => 'bi-x', default => null });"));
+    }
+
+    public function test_shortens_a_long_expression(): void
+    {
+        $expression = $this->dynamicUsages('$a->icon(fn () => '.str_repeat('$b->c() + ', 100).'1);')[0];
+
+        $this->assertSame(203, strlen($expression));
+        $this->assertStringStartsWith('fn () => $b->c() + ', $expression);
+        $this->assertStringEndsWith('...', $expression);
     }
 
     #[DataProvider('fragmentsLeavingTheCondition')]

@@ -19,6 +19,9 @@ final class KnownConstants
     /** @var array<string, string>|null Full class name by alias, in lower case. */
     private ?array $imports = null;
 
+    /** @var array{int, string}|null Number of namespace declarations, and the name of the first, in lower case. */
+    private ?array $namespaces = null;
+
     public function __construct(private readonly PhpTokens $tokens) {}
 
     /**
@@ -37,24 +40,45 @@ final class KnownConstants
             return $this->isStringInSelf($index, $constant);
         }
 
+        [$namespaceCount, $namespace] = $this->namespaces ??= $this->findNamespaces();
+
         // With several namespaces in a file, a short name can mean a class in another file.
-        if (! str_starts_with($class, '\\') && $this->hasSeveralNamespaces()) {
+        if (! str_starts_with($class, '\\') && $namespaceCount > 1) {
             return false;
         }
 
         $fullName = $this->fullName($class);
+        $ownName = $fullName === null || $namespaceCount > 1 ? null : $this->nameIn($namespace, $fullName);
 
         // Cases of the enum are the business of the FilamentEnum extractor.
-        return $fullName === null
-            ? $this->isStringInClass($class, $constant)
-            : $fullName === self::FILAMENT_ENUM;
+        return match (true) {
+            $fullName === self::FILAMENT_ENUM => true,
+            $fullName === null => $this->isStringInClass($class, $constant),
+            default => $ownName !== null && $this->isStringInClass($ownName, $constant),
+        };
     }
 
-    private function hasSeveralNamespaces(): bool
+    /**
+     * @return string|null The class name without the namespace, if the class is directly in it.
+     */
+    private function nameIn(string $namespace, string $fullName): ?string
     {
-        $namespaces = array_filter($this->tokens->all, static fn (PhpToken $token): bool => $token->id === T_NAMESPACE);
+        $prefix = $namespace === '' ? '' : "{$namespace}\\";
+        $name = str_starts_with($fullName, $prefix) ? substr($fullName, strlen($prefix)) : '';
 
-        return count($namespaces) > 1;
+        return $name === '' || str_contains($name, '\\') ? null : $name;
+    }
+
+    /**
+     * @return array{int, string}
+     */
+    private function findNamespaces(): array
+    {
+        $declarations = array_keys(array_filter($this->tokens->all, static fn (PhpToken $token): bool => $token->id === T_NAMESPACE));
+        $first = $declarations[0] ?? null;
+        $isNamed = $first !== null && $this->tokens->is($first + 1, T_STRING, T_NAME_QUALIFIED);
+
+        return [count($declarations), $isNamed ? strtolower($this->tokens->all[$first + 1]->text) : ''];
     }
 
     private function isStringInSelf(int $index, string $constant): bool

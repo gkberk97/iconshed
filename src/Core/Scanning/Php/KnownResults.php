@@ -23,14 +23,27 @@ final readonly class KnownResults
         private KnownConstants $constants,
     ) {}
 
-    public function has(int $start, int $end): bool
+    /**
+     * @return list<int>|null The first token of each result, or null if a result is not known.
+     */
+    public function resultsOf(int $start, int $end): ?array
+    {
+        $results = [];
+
+        return $this->has($start, $end, $results) ? $results : null;
+    }
+
+    /**
+     * @param  list<int>  $results
+     */
+    private function has(int $start, int $end, array &$results): bool
     {
         if ($start >= $end) {
             return false;
         }
 
         if ($this->tokens->is($start, '(') && $this->tokens->closingOf($start) === $end - 1) {
-            return $this->has($start + 1, $end - 1);
+            return $this->has($start + 1, $end - 1, $results);
         }
 
         // It gives no value at all.
@@ -41,13 +54,30 @@ final readonly class KnownResults
         $question = $this->tokens->find($start, $end, '?');
 
         return match (true) {
-            $question !== null => $this->hasInTernary($start, $question, $end),
-            $this->tokens->is($start, T_MATCH) => $this->hasInMatch($start, $end),
-            default => $this->isPlainValue($start, $end),
+            $question !== null => $this->hasInTernary($start, $question, $end, $results),
+            $this->tokens->is($start, T_MATCH) => $this->hasInMatch($start, $end, $results),
+            default => $this->isPlainResult($start, $end, $results),
         };
     }
 
-    private function hasInTernary(int $start, int $question, int $end): bool
+    /**
+     * @param  list<int>  $results
+     */
+    private function isPlainResult(int $start, int $end, array &$results): bool
+    {
+        if (! $this->isPlainValue($start, $end)) {
+            return false;
+        }
+
+        $results[] = $start;
+
+        return true;
+    }
+
+    /**
+     * @param  list<int>  $results
+     */
+    private function hasInTernary(int $start, int $question, int $end, array &$results): bool
     {
         $colon = $this->colonOf($question, $end);
 
@@ -57,10 +87,10 @@ final readonly class KnownResults
 
         // In "a ?: b" the condition is also a result.
         $isFirstKnown = $colon === $question + 1
-            ? $this->has($start, $question)
-            : $this->has($question + 1, $colon);
+            ? $this->has($start, $question, $results)
+            : $this->has($question + 1, $colon, $results);
 
-        return $isFirstKnown && $this->has($colon + 1, $end);
+        return $isFirstKnown && $this->has($colon + 1, $end, $results);
     }
 
     private function colonOf(int $question, int $end): ?int
@@ -78,7 +108,10 @@ final readonly class KnownResults
         return null;
     }
 
-    private function hasInMatch(int $start, int $end): bool
+    /**
+     * @param  list<int>  $results
+     */
+    private function hasInMatch(int $start, int $end, array &$results): bool
     {
         $subjectEnd = $this->tokens->closingOf($start + 1);
 
@@ -90,7 +123,7 @@ final readonly class KnownResults
             $arrow = $this->tokens->find($armStart, $armEnd, T_DOUBLE_ARROW);
 
             // A part without an arrow is one of several conditions: "1, 2 => ...".
-            if ($arrow !== null && ! $this->has($arrow + 1, $armEnd)) {
+            if ($arrow !== null && ! $this->has($arrow + 1, $armEnd, $results)) {
                 return false;
             }
         }
@@ -101,6 +134,7 @@ final readonly class KnownResults
     private function isPlainValue(int $start, int $end): bool
     {
         return match ($end - $start) {
+            2 => $this->tokens->is($start, T_START_HEREDOC) && $this->tokens->is($start + 1, T_END_HEREDOC),
             1 => $this->tokens->is($start, T_CONSTANT_ENCAPSED_STRING)
                 || in_array(strtolower(ltrim($this->tokens->all[$start]->text, '\\')), ['null', 'true', 'false'], true),
             3 => $this->tokens->is($start, T_START_HEREDOC)

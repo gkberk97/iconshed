@@ -62,6 +62,9 @@ final class PhpStringExtractorTest extends TestCase
         yield 'leading zeros of a code point' => ['$a = "bi-\u{0000000000000000000078}";', ['1 exact bi-x']];
         yield 'escapes in single quotes' => ["\$a = ['bi-\\x78', 'bi-\\\\x'];", []];
         yield 'escapes in a heredoc' => ["\$a = <<<X\nbi-\\x78\nX;", ['1 exact bi-x']];
+        yield 'space that belongs to a heredoc' => ["\$a = <<<X\n bi-x\nX; \$b = <<<X\n    bi-x\n  X;", []];
+        yield 'space that belongs to a nowdoc' => ["\$a = <<<'X'\nbi-x \nX;", []];
+        yield 'indented heredoc with a variable' => ["\$a = <<<X\n  bi-x\n  {\$b}\n  X;", []];
         yield 'escaped line break at the end of a heredoc' => ["\$a = <<<X\nbi-x\\n\nX;", []];
         yield 'no escapes in a nowdoc' => ["\$a = <<<'X'\nbi-\\x78\nX;", []];
         yield 'escapes that give no name' => ['$a = ["bi-\u{e9}", "bi-\n", "bi-\\x", "bi-\$x", "bi-\q"];', []];
@@ -102,6 +105,10 @@ final class PhpStringExtractorTest extends TestCase
         yield 'interpolation after a full name' => ['$a = "bi-arrow{$b->c(1)}";', ['1 dynamic "bi-arrow{$b->c(1)}"']];
         yield 'interpolation in a binary string' => ['$a = b"bi-$b";', ['1 dynamic b"bi-$b"']];
         yield 'interpolation in a heredoc' => ["\$a = <<<X\n  bi-\$b\n  X;", ["1 dynamic <<<X\n  bi-\$b\n  X"]];
+        yield 'fragment in a call inside a concatenation' => [
+            "\$a = 'bi-' . \$b . svg(\n'heroicon-' . \$c\n);",
+            ["1 dynamic 'bi-' . \$b . svg(\n'heroicon-' . \$c\n)", "2 dynamic 'heroicon-' . \$c"],
+        ];
         yield 'names inside an interpolation' => ['$a = "x {$b["bi-x"]} {$c["bi-$d"]}";', ['1 exact bi-x', '1 dynamic "bi-$d"']];
         yield 'escaped fragment' => ['$a = "bi-\x2d".$b; $c = "bi-\55";', ['1 dynamic "bi-\x2d".$b', '1 dynamic "bi-\55"']];
         yield 'interpolation after an escape' => ['$a = "\x62i-$b";', ['1 dynamic "\x62i-$b"']];
