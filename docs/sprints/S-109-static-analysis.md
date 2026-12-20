@@ -11,7 +11,8 @@ Approved by the owner on 2026-12-20.
 - Architecture rules in `tests/Architecture/`: `src/Core/` depends only on PHP and itself, classes are `final`, and the size limits hold for `src/`.
 - An optional git hook runs `composer check` before a push. `composer hooks` enables it per clone.
 - CI runs `composer check` and `composer audit`, and checks the workflow file with zizmor. Actions are pinned to a commit hash.
-- Out of scope: mutation testing, automatic updates of the pinned actions.
+- Dependabot opens one pull request a month with updates of the pinned actions.
+- Out of scope: mutation testing.
 
 ## New development dependencies
 
@@ -56,4 +57,4 @@ None. S-103 should start after this card.
 
 ## Open questions
 
-- Pinned actions do not update themselves. Should Dependabot open update PRs?
+None.
