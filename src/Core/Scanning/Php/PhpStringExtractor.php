@@ -61,7 +61,8 @@ final readonly class PhpStringExtractor implements Extractor
         set_error_handler(static fn (): bool => true);
 
         try {
-            PhpToken::tokenize($contents, TOKEN_PARSE);
+            // Silenced because warnings at compile time, such as "\570", reach no handler and would be printed.
+            @PhpToken::tokenize($contents, TOKEN_PARSE);
 
             return null;
         } catch (CompileError $error) {
@@ -76,7 +77,8 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private function findUsages(SourceFile $file): array
     {
-        $tokens = new PhpTokens(PhpToken::tokenize($file->contents), $file->contents);
+        // Silenced for the same reason as the syntax check: compile warnings would be printed.
+        $tokens = new PhpTokens(@PhpToken::tokenize($file->contents), $file->contents);
         $calls = new IconCalls($tokens);
         $usages = [];
         $reported = [];

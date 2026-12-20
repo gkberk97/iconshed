@@ -166,7 +166,7 @@ final class SourceFinderTest extends TestCase
         try {
             $this->project->write('app/Menu.php');
             $this->project->link('app/Menu.php', 'app/Inside.php');
-            $this->assertTrue(symlink('Menu.php', $this->project->root.'/app/Relative.php'));
+            $this->linkRelatively('Menu.php', 'app/Relative.php');
             $this->assertTrue(symlink($sibling.'/secret.php', $this->project->root.'/app/Outside.php'));
 
             $found = (new SourceFinder)->find($this->project->root, ['app', 'app/Outside.php']);
@@ -176,6 +176,21 @@ final class SourceFinderTest extends TestCase
         } finally {
             unlink($sibling.'/secret.php');
             rmdir($sibling);
+        }
+    }
+
+    /**
+     * Windows resolves a relative target against the working directory, not against the link.
+     */
+    private function linkRelatively(string $target, string $link): void
+    {
+        $workingDirectory = getcwd();
+        chdir(dirname($this->project->root.'/'.$link));
+
+        try {
+            $this->assertTrue(symlink($target, basename($link)));
+        } finally {
+            chdir((string) $workingDirectory);
         }
     }
 

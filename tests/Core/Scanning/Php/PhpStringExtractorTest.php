@@ -189,6 +189,24 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertSame([], $result->warnings);
     }
 
+    public function test_compile_warnings_are_not_printed(): void
+    {
+        // The tokenizer warns about "\570" at compile time, which no error handler sees.
+        $displayErrors = ini_set('display_errors', '1');
+        $logErrors = ini_set('log_errors', '0');
+        $this->expectOutputString('');
+
+        try {
+            $result = $this->extractor()->extract(new SourceFile('app/a.php', '<?php $a = ["bi-\570", "bi-x"];'));
+        } finally {
+            ini_set('display_errors', (string) $displayErrors);
+            ini_set('log_errors', (string) $logErrors);
+        }
+
+        // "\570" is "x": PHP keeps the lowest eight bits.
+        $this->assertCount(2, $result->usages);
+    }
+
     private function extractor(): PhpStringExtractor
     {
         return new PhpStringExtractor(new KnownPrefixes(['heroicon', 'bi']));
