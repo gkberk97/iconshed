@@ -152,13 +152,13 @@ Fark adımı iki yola ayrılır: `sync` eksikleri indirip yazar, `check` yalnız
 | `BladeDirective` | `@svg('heroicon-o-home')`, `svg('...')` | `*.blade.php`, `*.php` |
 | `BladeString` | `icon="heroicon-o-home"` gibi bilinen önekli dizeler ([ADR-0004](adr/0004-blade-string-extractor.md)) | `*.blade.php` |
 | `PhpString` | `'heroicon-o-home'` gibi bilinen önekli dizeler | `*.php` (Blade hariç) |
-| `FilamentEnum` | `Heroicon::OutlinedHome`, `Heroicon::Home` | `*.php` |
+| `FilamentEnum` | `Heroicon::OutlinedHome`, `Heroicon::Home` | `*.blade.php`, `*.php` |
 | `Custom` | Config’te tanımlanan kalıp, örneğin `@icon('lock')` | Config’te belirtilen |
 | `Annotation` | `{{-- icons: lucide:sun lucide:moon --}}` veya `// icons: ...` | Tümü |
 
 **Taranacak yerler:** Varsayılan `app/`, `resources/views/`, `routes/` ve `config/`. `Modules/` veya `packages/` gibi ek klasörler config’ten eklenir; Composer ve npm bağımlılıkları (`vendor/`, `node_modules/`) ile kökteki `storage/` her zaman dışarıda kalır; ayrıntı [ADR-0002](adr/0002-excluded-directories.md)’de.
 
-**Bilinen önekler:** Hangi dizenin ikon olduğu, projede kurulu setlerin öneklerinden bilinir: blade-icons config’i ve kilit dosyası. Rastgele bir dize (örneğin `'line-through'`) ancak öneki bir sete aitse ikon sayılır. Ölçümde kısa öneklerin yanlış eşleşme ürettiği görüldü.
+**Bilinen önekler:** Hangi dizenin ikon olduğu, projede kurulu setlerin öneklerinden bilinir: blade-icons config’i ve kilit dosyası. Hiç set yoksa ilk 7 setin önekleri kullanılır ([ADR-0005](adr/0005-prefix-list-fallback.md)). Rastgele bir dize (örneğin `'line-through'`) ancak öneki bir sete aitse ikon sayılır. Ölçümde kısa öneklerin yanlış eşleşme ürettiği görüldü.
 
 **Filament enum eşlemesi:** `Heroicon::OutlinedStar` → `heroicon-o-star`. `Heroicon::Star` ise katı (solid) ikondur ve Filament boyutunu bağlama göre seçer. Bu yüzden katı bir enum, katı ikonun tüm boyutlarını kilit dosyasına ekler. Hangi boyut adlarının gerektiği Filament kaynağından doğrulanacak (açık karar).
 
