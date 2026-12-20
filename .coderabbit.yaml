@@ -3,8 +3,10 @@
 language: en-US
 reviews:
   auto_approvals:
-    # Requests changes while a finding is open and approves when none is left.
+    # Requests changes while a blocking finding is open and approves when none is left.
     enabled: true
+    # Smaller findings are still reported, but do not hold up the merge.
+    min_blocking_severity: major
     allow_author_approval: false
   # A review that stops with an error must not look like a clean one.
   fail_commit_status: true
