@@ -7,3 +7,4 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Package skeleton: service provider, publishable config and lock file schema.
+- Support for Laravel 11, 12 and 13.
