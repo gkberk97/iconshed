@@ -158,7 +158,7 @@ Fark adımı iki yola ayrılır: `sync` eksikleri indirip yazar, `check` yalnız
 
 **Taranacak yerler:** Varsayılan `app/`, `resources/views/`, `routes/` ve `config/`. `Modules/` veya `packages/` gibi ek klasörler config’ten eklenir; Composer ve npm bağımlılıkları (`vendor/`, `node_modules/`) ile kökteki `storage/` her zaman dışarıda kalır; ayrıntı [ADR-0002](adr/0002-excluded-directories.md)’de.
 
-**Bilinen önekler:** Hangi dizenin ikon olduğu, projede kurulu setlerin öneklerinden bilinir: blade-icons config’i ve kilit dosyası. Hiç set yoksa ilk 7 setin önekleri kullanılır ([ADR-0005](adr/0005-prefix-list-fallback.md)). Rastgele bir dize (örneğin `'line-through'`) ancak öneki bir sete aitse ikon sayılır. Ölçümde kısa öneklerin yanlış eşleşme ürettiği görüldü.
+**Bilinen önekler:** Hangi dizenin ikon olduğu, projede kurulu setlerin öneklerinden bilinir: blade-icons config’i ve kilit dosyası. Hiç set yoksa ilk 7 setin önekleri kullanılır; sonradan eklenecek set config’te belirtilir, listede olmayan bir setin öneki görülürse `sync` ve `check` uyarır ([ADR-0005](adr/0005-prefix-list-fallback.md)). Rastgele bir dize (örneğin `'line-through'`) ancak öneki bir sete aitse ikon sayılır. Ölçümde kısa öneklerin yanlış eşleşme ürettiği görüldü.
 
 **Filament enum eşlemesi:** `Heroicon::OutlinedStar` → `heroicon-o-star`. `Heroicon::Star` ise katı (solid) ikondur ve Filament boyutunu bağlama göre seçer. Bu yüzden katı bir enum, katı ikonun tüm boyutlarını kilit dosyasına ekler. Hangi boyut adlarının gerektiği Filament kaynağından doğrulanacak (açık karar).
 
