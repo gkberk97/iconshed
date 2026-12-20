@@ -43,8 +43,8 @@ final readonly class DocumentationChecker
         $problems = [];
 
         foreach ($this->files(['*.md', 'docs', 'research'], 'md') as $path) {
-            // Links in code are examples. An escaped backtick does not start code.
-            $text = preg_replace('/^```.*?^```|\\\\[\\\\`]|`[^`\n]*`/ms', '', $this->read($path)) ?? '';
+            // Links in code are examples. An escaped backtick does not start code. The "x" keeps the text around them apart.
+            $text = preg_replace('/^```.*?^```|\\\\[\\\\`]|`[^`\n]*`/ms', 'x', $this->read($path)) ?? '';
             preg_match_all('/\]\((?![a-z]+:)([^)#\s]+)/', $text, $matches);
 
             foreach ($matches[1] as $target) {

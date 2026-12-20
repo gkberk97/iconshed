@@ -81,6 +81,8 @@ final class DocumentationTest extends TestCase
         yield 'links in code' => ['README.md', "Write `[card](S-NNN.md)`.\n\n```\n[x](gone.md)\n```\n"];
         yield 'link with code before an example' => ['README.md', 'Use [`x`](README.md), write `[card](S-NNN.md)`.'];
         yield 'example after an escaped backslash' => ['README.md', '\\\\\\\\`[x](gone.md)`'];
+        yield 'escaped character between brackets' => ['README.md', '[x]\\`(gone.md)'];
+        yield 'code between brackets' => ['README.md', '[x]`a`(gone.md)'];
         yield 'README next to the ADRs' => ['docs/adr/README.md', '# Decisions'];
         yield 'rejected ADR' => ['docs/adr/0003-no.md', "# ADR-0003: No\n\n- **Status:** rejected\n- **Date:** 2026-12-20\n"];
     }
