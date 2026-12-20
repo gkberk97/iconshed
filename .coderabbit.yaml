@@ -5,7 +5,7 @@ reviews:
   auto_approvals:
     # Requests changes while a blocking finding is open and approves when none is left.
     enabled: true
-    # Smaller findings are still reported, but do not hold up the merge.
+    # Smaller findings do not block the approval, but their threads must be resolved before a merge.
     min_blocking_severity: major
     allow_author_approval: false
   # A review that stops with an error must not look like a clean one.

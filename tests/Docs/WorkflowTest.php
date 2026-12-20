@@ -17,13 +17,12 @@ final class WorkflowTest extends TestCase
     {
         $workflow = (string) file_get_contents(dirname(__DIR__, 2).'/.github/workflows/tests.yml');
 
-        $this->assertStringContainsString("\n  passed:\n", $workflow);
         $this->assertSame([], $this->forgottenJobs($workflow));
     }
 
     public function test_finds_forgotten_jobs_in_every_notation(): void
     {
-        $workflow = "jobs:\n  tests:\n  audit: # Dependencies\n  'docs':\n  \"links\":\n  passed:\n    needs: [tests]\n";
+        $workflow = "jobs: # All jobs\n  tests:\n  audit: # Dependencies\n  'docs':\n  \"links\":\n  passed:\n    needs: [tests]\n";
 
         $this->assertSame(['audit', 'docs', 'links'], $this->forgottenJobs($workflow));
     }
@@ -33,10 +32,12 @@ final class WorkflowTest extends TestCase
      */
     private function forgottenJobs(string $workflow): array
     {
-        $jobs = preg_split('/^jobs:$/m', $workflow)[1] ?? '';
+        $jobs = preg_split('/^jobs:.*$/m', $workflow)[1] ?? '';
 
         preg_match_all('/^  ["\']?([\w-]+)["\']?:/m', $jobs, $names);
         preg_match('/^    needs: \[(.+)\]$/m', $jobs, $needs);
+
+        $this->assertContains('passed', $names[1], 'The jobs were not found.');
 
         return array_values(array_diff($names[1], explode(', ', $needs[1] ?? ''), ['passed']));
     }
