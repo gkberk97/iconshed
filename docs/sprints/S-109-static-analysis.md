@@ -9,7 +9,8 @@ Approved by the owner on 2026-12-20.
 - `composer check` runs, in order: `composer validate`, Pint, PHPStan, the dependency check and the tests.
 - PHPStan goes from level 8 to 10, with the strict, deprecation and PHPUnit rules and a dead code check.
 - Architecture rules in `tests/Architecture/`: `src/Core/` depends only on PHP and itself, classes are `final`, and the size limits hold for `src/`.
-- An optional git hook runs `composer check` before a push. `composer hooks` enables it per clone.
+- The nesting limit counts control structures, not `match` or ternaries, and starts again at zero in a closure.
+- An optional git hook runs `composer check` before a push. `composer hooks` enables it per clone and replaces hooks in `.git/hooks`. It checks the working tree, not the pushed commits; CI covers that.
 - CI runs `composer check` and `composer audit`, and checks the workflow file with zizmor. Actions are pinned to a commit hash.
 - Dependabot opens one pull request a month with updates of the pinned actions.
 - Out of scope: mutation testing.
@@ -26,6 +27,8 @@ Approved by the owner on 2026-12-20.
 | `shipmonk/composer-dependency-analyser` | Finds missing and unused dependencies |
 
 `phpstan/phpstan` was already installed through Larastan and is now listed because our own rule uses it. zizmor runs only in CI and is not a Composer package.
+
+The latest release of `shipmonk/composer-dependency-analyser` is from 2025-11-25, but its repository had commits in December 2026, so it counts as maintained.
 
 ## Tools compared
 
@@ -49,7 +52,7 @@ Checked on Packagist and in the projects' documentation on 2026-12-20.
 
 ## Tests
 
-`SizeLimitsRuleTest` covers each limit. The layer rules are tried with a deliberate violation.
+`SizeLimitsRuleTest` covers each limit. It belongs to the group `tooling`, which only the quality job runs: it tests our checks, and PHPStan does not start with the lowest Laravel 11 dependencies on PHP 8.2-8.4. The layer rules are tried with a deliberate violation.
 
 ## Dependencies
 

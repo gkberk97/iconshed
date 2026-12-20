@@ -52,7 +52,8 @@ jobs:
           '{"laravel/framework": {"constraint": "^11.0", "on-audit": false, "reason": "End of life, see ADR-0003"}}'
       - run: composer require "illuminate/support:${{ matrix.laravel }}.*" --no-update --no-interaction
       - run: composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
-      - run: composer test
+      # The "tooling" group tests our checks, not the package. The quality job runs it.
+      - run: composer test -- --exclude-group tooling
 
   quality:
     name: Quality

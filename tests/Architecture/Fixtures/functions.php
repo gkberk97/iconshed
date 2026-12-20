@@ -54,3 +54,15 @@ function elseBranchCounts(bool $a): void
             try { echo 1; } finally { echo 2; }
     }}
 }
+
+function parametersAtLimit(int $a, int $b): void {}
+
+function commentsCount(): void
+{
+    // 1
+    // 2
+    // 3
+    // 4
+    // 5
+    echo 6;
+}

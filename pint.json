@@ -1,6 +1,6 @@
 {
     "preset": "laravel",
-    "exclude": ["tests/Architecture/Fixtures"],
+    "exclude": ["tests/Architecture/Fixtures", "tests/Architecture/FixturesSibling"],
     "rules": {
         "declare_strict_types": true
     }

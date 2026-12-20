@@ -17,6 +17,8 @@ use PHPStan\Rules\RuleErrorBuilder;
 /**
  * Enforces the size limits in AGENTS.md for the files in one directory.
  *
+ * Nesting counts control structures, not "match" or ternaries. A closure starts again at zero.
+ *
  * @implements Rule<FileNode>
  */
 final readonly class SizeLimitsRule implements Rule
@@ -54,6 +56,8 @@ final readonly class SizeLimitsRule implements Rule
             $errors[] = $this->error("File has {$lines} lines, the limit is {$this->maxFileLines}.", 1, 'fileLines');
         }
 
+        $errors = [...$errors, ...$this->checkNesting($node->getNodes())];
+
         foreach ((new NodeFinder)->findInstanceOf($node->getNodes(), FunctionLike::class) as $function) {
             $errors = [...$errors, ...$this->checkFunction($function)];
         }
@@ -78,18 +82,30 @@ final readonly class SizeLimitsRule implements Rule
             return $errors;
         }
 
-        $lines = end($body)->getEndLine() - reset($body)->getStartLine() + 1;
+        $first = reset($body);
+        $start = ($first->getComments()[0] ?? $first)->getStartLine();
+        $lines = end($body)->getEndLine() - $start + 1;
 
         if ($lines > $this->maxBodyLines) {
             $errors[] = $this->error("Function body has {$lines} lines, the limit is {$this->maxBodyLines}.", $function->getStartLine(), 'bodyLines');
         }
 
-        foreach ($this->tooDeep($body, 0) as $node) {
-            $depth = $this->maxNesting + 1;
-            $errors[] = $this->error("Code is nested {$depth} levels deep, the limit is {$this->maxNesting}.", $node->getStartLine(), 'nesting');
-        }
+        return [...$errors, ...$this->checkNesting($body)];
+    }
 
-        return $errors;
+    /**
+     * @param  array<Node>  $nodes
+     * @return list<IdentifierRuleError>
+     */
+    private function checkNesting(array $nodes): array
+    {
+        $depth = $this->maxNesting + 1;
+
+        return array_map(fn (Node $node): IdentifierRuleError => $this->error(
+            "Code is nested {$depth} levels deep, the limit is {$this->maxNesting}.",
+            $node->getStartLine(),
+            'nesting',
+        ), $this->tooDeep($nodes, 0));
     }
 
     /**

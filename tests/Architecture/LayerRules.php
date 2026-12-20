@@ -28,8 +28,14 @@ final class LayerRules
     public function classes_are_final(): Rule
     {
         return PHPat::rule()
-            ->classes(Selector::inNamespace('Iconshed\Core'), Selector::inNamespace('Iconshed\Laravel'))
-            ->excluding(Selector::isInterface(), Selector::isEnum())
+            ->classes(Selector::inNamespace('Iconshed'))
+            ->excluding(
+                Selector::inNamespace('Iconshed\Tests'),
+                Selector::isAbstract(),
+                Selector::isEnum(),
+                Selector::isInterface(),
+                Selector::isTrait(),
+            )
             ->should()->beFinal()
             ->because('AGENTS.md makes final the default');
     }

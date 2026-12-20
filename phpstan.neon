@@ -15,6 +15,7 @@ parameters:
         - tests
     excludePaths:
         - tests/Architecture/Fixtures
+        - tests/Architecture/FixturesSibling
     configDirectories:
         - config
     strictRules:
