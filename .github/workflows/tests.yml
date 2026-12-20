@@ -102,3 +102,15 @@ jobs:
           # The report goes to the job log, so the job needs no write permission.
           advanced-security: false
           version: 1.33.1
+
+  # The only check the ruleset of main requires (ADR-0006).
+  passed:
+    name: CI passed
+    if: always()
+    needs: [tests, quality, install, workflows]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: test "$FAILED" = false
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}

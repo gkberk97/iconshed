@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Why and how: docs/adr/0006-protected-main-branch.md
+language: en-US
+reviews:
+  auto_approvals:
+    # Requests changes while a finding is open and approves when none is left.
+    enabled: true
+    allow_author_approval: false
+  # A review that stops with an error must not look like a clean one.
+  fail_commit_status: true
+  path_filters:
+    - '!research/repos.txt'
+    - '!research/scan-results.json'
+  path_instructions:
+    - path: 'src/Core/**'
+      instructions: >-
+        Must depend only on PHP and itself. Look for icons that could be missed silently:
+        a missed icon can later be deleted while it is in use.
+    - path: 'docs/**'
+      instructions: >-
+        docs/design.md is the source of truth and is written in Turkish on purpose.
+        Report contradictions between the design, the ADRs and the cards, not style.

@@ -1,5 +1,6 @@
 * text=auto eol=lf
 
+/.coderabbit.yaml   export-ignore
 /.githooks          export-ignore
 /.github            export-ignore
 /docs               export-ignore
