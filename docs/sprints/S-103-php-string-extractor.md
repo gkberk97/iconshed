@@ -66,7 +66,7 @@ Approved by the owner on 2026-12-20.
   - Everything else is dynamic: a variable, a closure, a function or method call, a concatenation, and any other `X::NAME`. The tokenizer cannot tell an enum case from a constant of another class, so `Heroicon` is recognised by its import.
   - The icon names written inside a dynamic argument are also reported as exact.
 - **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.
-- **Prefix list:** the extractor receives the prefixes. The commands phase passes the sets in use, or all seven if there are none. Always passing all seven would make `'bi-weekly'` an icon in every project; passing only the sets in use would find nothing in a new project without a set package or lock file.
+- **Prefix list** ([ADR-0005](../adr/0005-prefix-list-fallback.md)): the extractor receives the prefixes. The commands phase passes the sets in use, or all seven if there are none. Always passing all seven would make `'bi-weekly'` an icon in every project; passing only the sets in use would find nothing in a new project without a set package or lock file.
 - **`spec/` in the package:** `.gitattributes` keeps it out of the release. The card that first reads the prefix data at runtime changes that.
 
 ## Open questions

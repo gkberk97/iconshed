@@ -1,0 +1,24 @@
+# ADR-0005: Use all seven sets when a project has none
+
+- **Status:** accepted
+- **Date:** 2026-12-20
+- **Affects:** `docs/design.md`, "Bilinen önekler"; card S-103
+
+## Context
+
+The design takes the known prefixes from the blade-icons config and the lock file. A new project without a set package or lock file has neither, so the scan would find no icons and the first `sync` would download nothing.
+
+## Decision
+
+- The extractors receive the prefix list; they do not choose it.
+- The list holds the prefixes of the sets in use. If there are none, it holds the prefixes of the seven sets in `spec/`.
+
+## Alternatives
+
+- **Always include all seven sets.** Strings such as `'bi-weekly'` would count as icons in every project.
+- **Only the sets in use.** Finds nothing in a new project.
+
+## Consequences
+
+- The first scan of a new project can have more false matches than later ones.
+- The commands phase builds the list. The prefix data must then be part of the released package, so `.gitattributes` must stop excluding it.

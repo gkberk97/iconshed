@@ -1,8 +1,8 @@
-# ADR-0004: Add a `BladeString` extractor
+# ADR-0004: Find icons in all Blade strings
 
 - **Status:** accepted
 - **Date:** 2026-12-20
-- **Affects:** `docs/design.md`, "Tarayıcı mimarisi"; card S-102
+- **Affects:** `docs/design.md`, "Tarayıcı mimarisi"; cards S-102 and S-104
 
 ## Context
 
@@ -16,6 +16,7 @@ In a random sample of 30 measured projects, 175 of 1,200 names (distinct per pro
 - A new extractor, `BladeString`, finds quoted names with a known prefix in `*.blade.php`.
 - A usage that `BladeDirective` or `BladeComponent` also matches is reported once: the scanner removes an exact usage with the same file, line and name as an earlier one.
 - A fragment such as `'heroicon-o-'` is reported as dynamic, and so are attributes such as `:icon="$icon"` and calls such as `->icon($icon)` in Blade files. The sample has 155 of these; without an owner they would be lost silently.
+- `FilamentEnum` reads Blade files too, as in `:icon="Heroicon::OutlinedHome"`.
 
 ## Alternatives
 
