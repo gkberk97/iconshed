@@ -71,6 +71,7 @@ final class DocumentationTest extends TestCase
     {
         yield 'links in code' => ['README.md', "Write `[card](S-NNN.md)`.\n\n```\n[x](gone.md)\n```\n"];
         yield 'link with code before an example' => ['README.md', 'Use [`x`](README.md), write `[card](S-NNN.md)`.'];
+        yield 'another ADR in a link target' => ['docs/adr/0003-no.md', "# ADR-0003: No\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** [ADR-0001](0001-old.md#ADR-0002)\n"];
         yield 'README next to the ADRs' => ['docs/adr/README.md', '# Decisions'];
         yield 'rejected ADR' => ['docs/adr/0003-no.md', "# ADR-0003: No\n\n- **Status:** rejected\n- **Date:** 2026-12-20\n"];
     }
@@ -90,6 +91,7 @@ final class DocumentationTest extends TestCase
     {
         yield 'broken link' => ['README.md', '[x](docs/gone.md#part)', 'README.md: the link to docs/gone.md is broken.'];
         yield 'broken link before other code' => ['README.md', 'See [`a`](gone.md) and run `b`.', 'README.md: the link to gone.md is broken.'];
+        yield 'broken link between escaped backticks' => ['README.md', '\\`[a](gone.md)\\`', 'README.md: the link to gone.md is broken.'];
         yield 'supersession without a link' => ['docs/adr/0003-newer.md', "# ADR-0003: Newer\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** ADR-0002\n", 'docs/adr/0002-new.md: the status must be "superseded by ADR-0003".'];
         yield 'unknown card in code' => ['src/Code.php', '<?php // TODO(S-999): finish', 'src/Code.php: S-999 does not exist.'];
         yield 'unknown ADR' => ['README.md', 'See ADR-0009.', 'README.md: ADR-0009 does not exist.'];

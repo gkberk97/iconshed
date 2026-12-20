@@ -44,7 +44,7 @@ final readonly class DocumentationChecker
 
         foreach ($this->files(['*.md', 'docs', 'research'], 'md') as $path) {
             // Links in code are examples.
-            $text = preg_replace('/^```.*?^```|`[^`\n]*`/ms', '', $this->read($path)) ?? '';
+            $text = preg_replace('/^```.*?^```|(?<!\\\\)`[^`\n]*`/ms', '', $this->read($path)) ?? '';
             preg_match_all('/\]\((?![a-z]+:)([^)#\s]+)/', $text, $matches);
 
             foreach ($matches[1] as $target) {
@@ -176,7 +176,8 @@ final readonly class DocumentationChecker
             return [];
         }
 
-        preg_match_all('/ADR-(\d{4})/', $line[1], $matches);
+        // A link target may contain the number of another ADR.
+        preg_match_all('/ADR-(\d{4})/', preg_replace('/\]\([^)]*\)/', ']', $line[1]) ?? '', $matches);
 
         return $matches[1];
     }

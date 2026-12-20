@@ -22,6 +22,8 @@ Nothing stopped a merge with a failed check, or a direct push to `main`. The pro
 
 ## Consequences
 
+- `CI passed` proves only what the workflow in the pull request runs. A change to `.github/workflows/` or to the checks needs a careful look at what it removes.
+- GitHub requires one approval, not CodeRabbit's in particular. Anyone with write access could give it; today that is only the owner. Review this rule when a second person gets write access.
 - If CodeRabbit is unavailable, nothing can be merged until it returns or the owner changes the ruleset.
 - The owner can approve pull requests by Dependabot, because the owner is not their author.
 - CodeRabbit's GitHub App can write to the repository, including workflow files. It is installed on this repository only.
