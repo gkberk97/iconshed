@@ -4,7 +4,7 @@
 
 ## Scope
 
-- Prefix data for the first seven sets in `spec/`: Heroicons, Font Awesome, Lucide, Remix, Tabler, Phosphor, Bootstrap Icons. Each entry has the blade-icons prefix and the Iconify prefix, verified against the set packages.
+- Prefix data for the first seven sets in `spec/`: Heroicons, Font Awesome, Lucide, Remix, Tabler, Phosphor, Bootstrap Icons. Each entry has the blade-icons prefix and its Iconify prefixes in order of preference, verified against the set packages.
 - A prefix provider that merges this data with prefixes passed in from the blade-icons config and the lock file.
 - `PhpString`: strings with a known prefix in `*.php` except `*.blade.php`, such as `->icon('heroicon-o-home')`.
 - Dynamic forms such as `->icon(fn ...)` and `'heroicon-o-'.$name` are reported as dynamic.
@@ -14,17 +14,19 @@
 
 Prefixes, checked on 2026-12-20 in the default branch of each set package and in the Iconify API:
 
-| Set | blade-icons prefix | Iconify prefix |
+| Set | blade-icons prefix | Iconify prefixes |
 | --- | --- | --- |
 | Heroicons | `heroicon` | `heroicons` |
-| Font Awesome | `fas`, `far`, `fab` | `fa7-solid`, `fa7-regular`, `fa7-brands` |
+| Font Awesome | `fas` | `fa7-solid`, `fa6-solid` |
+| | `far` | `fa7-regular`, `fa6-regular` |
+| | `fab` | `fa7-brands`, `fa6-brands` |
 | Lucide | `lucide` | `lucide` |
 | Remix | `ri` | `ri` |
 | Tabler | `tabler` | `tabler` |
 | Phosphor | `phosphor` | `ph` |
 | Bootstrap Icons | `bi` | `bi` |
 
-`blade-fontawesome` 3.x ships Font Awesome 7 and needs Laravel 12 or later. Laravel 11 projects use 2.x, which ships Font Awesome 6; Iconify has that as `fa6-*`. The other Font Awesome prefixes (`fal`, `fad`, `fat` and the `sharp` ones) belong to the paid version and are left out.
+`blade-fontawesome` 3.x ships Font Awesome 7 and needs PHP 8.3 and Laravel 12 or later. Projects on PHP 8.2 or Laravel 11 use 2.x, which ships Font Awesome 6; Iconify has that as `fa6-*`. The other Font Awesome prefixes (`fal`, `fad`, `fat` and the `sharp` ones) belong to the paid version and are left out.
 
 Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 measured projects. Median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcache off, WSL:
 
@@ -39,6 +41,8 @@ Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 
 - A string counts only if its prefix belongs to a set in use: `'line-through'` is not an icon.
 - A prefix matches only as a whole segment followed by `-`.
 - Strings in comments are not counted.
+- `PhpString` does not accept `*.blade.php` files ([ADR-0004](../adr/0004-blade-string-extractor.md)).
+- `composer.json` requires `ext-tokenizer`.
 - Scan time is measured (5 runs, median, environment recorded) and compared with the target: 1,000 Blade and 1,000 PHP files in under 2 seconds.
 
 ## Tests
@@ -56,8 +60,14 @@ Approved by the owner on 2026-12-20.
 - **Tokenizer** (`PhpToken::tokenize`), not regular expressions. It tells strings from comments, and all three methods are far below the 2 second target. The file check is added only if the real extractor needs it.
 - **No stricter rule for short prefixes for now.** The whole string must be an icon name and the set must be in use. The 47 different `fa*`, `ri` and `bi` names in the 30 projects all look like icons. `'bi-weekly'` in a project that uses Bootstrap Icons would still match; S-107 measures how often this happens.
 - **Dynamic calls:** `icon()` and every method ending in `Icon`, except getters (`get...Icon`). In the 30 projects, 45 such calls are `icon()` and 6 are `descriptionIcon`, `modalIcon` or `hintIcon`, which the fixed list in `research/scan.py` misses.
-  - Dynamic: the argument contains a variable, a closure, a function or method call, or a concatenation.
-  - Not dynamic: `null`, a plain string, an enum case, or a ternary or `match` whose results are all plain strings.
-  - A closure is dynamic, and the icon names written inside it are also reported as exact.
-  - A constant such as `self::ICON` is not dynamic if its value is a string in the same file; otherwise it is.
+  - Only calls count (`->`, `?->` and `::`), not declarations such as `function icon($name)`. A call without arguments passes no icon.
+  - The rules look at the values the icon argument can give, not at conditions. A ternary or `match` is not dynamic if every result is known, whatever its condition contains.
+  - Known: a plain string, `null`, `true`, `false`, a case of Filament's `Heroicon` enum, and `self::NAME` or `ClassName::NAME` if the same file gives it a plain string.
+  - Everything else is dynamic: a variable, a closure, a function or method call, a concatenation, and any other `X::NAME`. The tokenizer cannot tell an enum case from a constant of another class, so `Heroicon` is recognised by its import.
+  - The icon names written inside a dynamic argument are also reported as exact.
 - **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.
+
+## Open questions
+
+- The scope merges the prefixes of all seven sets, but a string must count only if its set is in use. Merging everything makes `'bi-weekly'` an icon in every project; using only the sets in use finds nothing in a new project without a set package or lock file. Proposal: the extractor receives the prefixes, and the commands phase passes the sets in use, or all seven if there are none.
+- `.gitattributes` keeps `spec/` out of the released package. Proposal: ship the prefix data when code starts to read it at runtime.

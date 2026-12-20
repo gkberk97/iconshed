@@ -41,3 +41,4 @@ S-101.
 
 - Approve the `c`, `m`, `s` expansion? It writes three files per solid case.
 - How is the data kept current: a CI job against the latest Filament (as the design's risk table suggests) or a manual script?
+- Are Blade files included, as in `:icon="Heroicon::OutlinedHome"`? The design says `*.php`. The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute. Proposal: yes, because a missed name could be pruned; only the enum's names need to be found, without the tokenizer.

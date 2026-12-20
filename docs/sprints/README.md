@@ -1,6 +1,6 @@
 # Sprint cards: core phase
 
-25 December 2026 - 7 January 2027. Source: [design document](../design.md). A **proposed** card waits for the owner's approval.
+25 December 2026 - 7 January 2027. Source: [design document](../design.md). A **proposed** card waits for the owner's approval of its open questions; parts already decided are in the ADRs.
 
 | Card | Title | Depends on | Status |
 | --- | --- | --- | --- |

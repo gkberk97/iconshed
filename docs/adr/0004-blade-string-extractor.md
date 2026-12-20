@@ -14,7 +14,7 @@ In a random sample of 30 measured projects, 175 of 1,200 names (distinct per pro
 
 - `PhpString` reads PHP files, not Blade files.
 - A new extractor, `BladeString`, finds quoted names with a known prefix in `*.blade.php`.
-- It skips names that `BladeDirective` or `BladeComponent` already report.
+- A usage that `BladeDirective` or `BladeComponent` also matches is reported once. S-102 decides how.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
 
 ## Alternatives
@@ -25,4 +25,5 @@ In a random sample of 30 measured projects, 175 of 1,200 names (distinct per pro
 ## Consequences
 
 - Seven extractors instead of six.
+- Dynamic icons in other Blade attributes, such as `:icon="$icon"`, also need an owner. This is an open question in S-102.
 - Text in a Blade file that only looks like an icon name can be a false match; S-107 measures how often.
