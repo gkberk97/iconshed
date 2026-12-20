@@ -1,0 +1,17 @@
+version: 2
+
+updates:
+  # Actions are pinned to a commit hash, so nothing else updates them.
+  # Composer packages need no entry: there is no lock file, and CI installs the newest allowed versions.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      # Leaves time for a compromised release to be noticed.
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci

@@ -62,8 +62,8 @@ final class CoreIndependenceTest extends TestCase
                 && ! str_starts_with($name.'\\', 'Iconshed\\Core\\');
 
             $isForeignFunction = $token->is([T_STRING, T_NAME_FULLY_QUALIFIED])
-                && ($tokens[$index + 1] ?? null)?->is('(')
-                && ! ($tokens[$index - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW])
+                && ($tokens[$index + 1] ?? null)?->is('(') === true
+                && ($tokens[$index - 1] ?? null)?->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW]) !== true
                 && ! in_array(strtolower($name), get_defined_functions()['internal'], true);
 
             if ($isForeignClass || $isForeignFunction) {
