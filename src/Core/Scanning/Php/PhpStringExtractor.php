@@ -18,6 +18,9 @@ use PhpToken;
  */
 final readonly class PhpStringExtractor implements Extractor
 {
+    /** Running out of memory cannot be caught. Tokens of the densest file of this size took 94 MB, see S-103. */
+    private const MAX_BYTES = 512 * 1024;
+
     private const EXPRESSION_END = [';', ',', ')', ']', '}', '?', ':', T_DOUBLE_ARROW, T_COALESCE, T_CLOSE_TAG];
 
     public function __construct(private KnownPrefixes $prefixes) {}
@@ -29,6 +32,13 @@ final readonly class PhpStringExtractor implements Extractor
 
     public function extract(SourceFile $file): ExtractionResult
     {
+        if (strlen($file->contents) > self::MAX_BYTES) {
+            return new ExtractionResult([], [new ScanWarning(
+                $file->path,
+                'The file is larger than 512 KB and was not scanned for icons in PHP strings. Split it, or check its icons by hand.',
+            )]);
+        }
+
         $error = $this->findSyntaxError($file->contents);
         $warnings = $error === null ? [] : [new ScanWarning(
             $file->path,
@@ -79,8 +89,9 @@ final readonly class PhpStringExtractor implements Extractor
             if (is_string($found)) {
                 $usages[] = IconUsage::exact($found, $file->path, $this->lineOf($file, $tokens, $index));
             } elseif ($found !== null && $index >= $dynamicUntil) {
-                // The call around a fragment in a dynamic argument is already reported.
+                // A fragment inside a reported argument or concatenation is not reported again.
                 $usages[] = IconUsage::dynamic($tokens->source(...$found), $file->path, $this->lineOf($file, $tokens, $index));
+                $dynamicUntil = $found[1];
             }
         }
 

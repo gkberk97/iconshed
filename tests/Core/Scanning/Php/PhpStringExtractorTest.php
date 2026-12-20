@@ -86,6 +86,7 @@ final class PhpStringExtractorTest extends TestCase
         yield 'concatenation up to the end of the file' => ["\$a = 'bi-'.\$b", ["1 dynamic 'bi-'.\$b"]];
         yield 'concatenation in an array key' => ["['bi-'.\$a => 1];", ["1 dynamic 'bi-'.\$a"]];
         yield 'concatenation before the name' => ["\$a = \$b.'bi-house';", ['1 exact bi-house']];
+        yield 'several fragments in a concatenation' => ["\$a = 'bi-'.\$b.'bi-'.\$c; \$d = 'bi-';", ["1 dynamic 'bi-'.\$b.'bi-'.\$c", "1 dynamic 'bi-'"]];
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];
         yield 'format' => ["sprintf('heroicon-%s-home', \$a);", ["1 dynamic 'heroicon-%s-home'"]];
         yield 'interpolation' => ['$a = "heroicon-o-$name";', ['1 dynamic "heroicon-o-$name"']];
@@ -104,6 +105,20 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertEquals([IconUsage::exact('bi-a', 'app/a.php', 2), IconUsage::exact('bi-b', 'app/a.php', 3)], $result->usages);
         $this->assertCount(1, $result->warnings);
         $this->assertSame(['app/a.php', 2], [$result->warnings[0]->file, $result->warnings[0]->line]);
+    }
+
+    public function test_warns_about_a_file_that_is_too_large_to_parse(): void
+    {
+        $code = "<?php 'bi-x'; //";
+        $limit = 512 * 1024;
+
+        $atLimit = $this->extractor()->extract(new SourceFile('app/a.php', str_pad($code, $limit, '.')));
+        $aboveLimit = $this->extractor()->extract(new SourceFile('app/a.php', str_pad($code, $limit + 1, '.')));
+
+        $this->assertCount(1, $atLimit->usages);
+        $this->assertSame([], $atLimit->warnings);
+        $this->assertSame([], $aboveLimit->usages);
+        $this->assertCount(1, $aboveLimit->warnings);
     }
 
     /**

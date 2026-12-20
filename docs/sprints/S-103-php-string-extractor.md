@@ -42,10 +42,12 @@ Scan time, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcac
 
 | Files | Time | Peak memory |
 | --- | --- | --- |
-| 1,000 PHP (2.8 MB) | 258 ms | 17 MB |
-| 1,000 PHP and 1,000 Blade (6.7 MB) | 269 ms | 17 MB |
+| 1,000 PHP (2.8 MB) | 275 ms | 17 MB |
+| 1,000 PHP and 1,000 Blade (6.7 MB) | 294 ms | 17 MB |
 
 The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
+
+A PHP file above 512 KB gives a warning and is not scanned. Its tokens can fill the memory, which stops the whole run: a 1.4 MB data file did so with a limit of 128 MB. At 512 KB the densest input tried took 94 MB. The largest file in the 60 projects has 293 KB.
 
 ## Acceptance criteria
 

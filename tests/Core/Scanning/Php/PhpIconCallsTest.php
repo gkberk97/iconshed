@@ -77,6 +77,16 @@ final class PhpIconCallsTest extends TestCase
             "match (\$b) { 1 => 'bi-x', default => \$c }", "match (\$b) { 1 => fn () => 'x' }", "match (\$b) { 1 => 'x' } . 'y'", "['bi-x'][\$b]",
         ];
 
+        foreach (['=', '+=', '-=', '*=', '/=', '%=', '**=', '&=', '|=', '^=', '<<=', '>>='] as $operator) {
+            $dynamic[] = "\$b {$operator} \$c ? 'x' : 'y'";
+        }
+
+        foreach (['throw', 'print', 'yield from', 'include', 'include_once', 'require', 'require_once'] as $keyword) {
+            $dynamic[] = "\$b ?? {$keyword} \$c ? 'x' : 'y'";
+        }
+
+        $dynamic = [...$dynamic, "(\$b ? 'x' : 'y') . \$c", "<<<X\n\$b\nX"];
+
         foreach ($known as $argument) {
             yield $argument => [$argument, false];
         }
@@ -123,6 +133,10 @@ final class PhpIconCallsTest extends TestCase
         yield 'class constant' => ['class A { function c() { $this->icon(self::class); } }', 'self::class'];
         yield 'static property' => ["class A { const B = 'x'; static \$B; function c() { \$this->icon(self::\$B); } }", 'self::$B'];
         yield 'imported class with the same name' => ["use M\A; namespace\A::b(); \$a->icon(A::B); class A { const B = 'x'; }", 'A::B'];
+        yield 'class in another namespace' => ["namespace M { class A { const B = 'x'; } } namespace N { \$a->icon(A::B); }", 'A::B'];
+        yield 'argument named class' => ["class A { const B = 'x'; function c() { d(class: 1); if (1) { \$this->icon(self::B); } } }", null];
+        yield 'class name before a block' => ["class A { const B = 'x'; function c() { if (D::class) { \$this->icon(self::B); } } }", null];
+        yield 'trait used by a class' => ["trait A { const B = 'x'; } class C { use A; function c() { \$this->icon(A::B); } }", null];
         yield 'same class name in two namespaces' => ["namespace M { class A { const B = 'x'; } } namespace N { class A { const B = C; } \$a->icon(A::B); }", 'A::B'];
     }
 
@@ -157,6 +171,11 @@ final class PhpIconCallsTest extends TestCase
             'namespace M { use Filament\Support\Icons\Heroicon; } namespace N { use App\Heroicon; $a->icon(Heroicon::Home); }',
             'Heroicon::Home',
         ];
+        yield 'import in another namespace' => [
+            'namespace M { use Filament\Support\Icons\Heroicon; } namespace N { $a->icon(Heroicon::Home); }',
+            'Heroicon::Home',
+        ];
+        yield 'class constant' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::class);', 'Heroicon::class'];
         yield 'variables of a closure' => ['$f = function () use ($b) {}; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
     }
 

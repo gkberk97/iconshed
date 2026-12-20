@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Iconshed\Core\Scanning\Php;
 
+use PhpToken;
+
 /**
  * Decides whether the value of "Name::CONSTANT" is known without reading another file.
  */
@@ -14,7 +16,7 @@ final class KnownConstants
     /** @var list<array{name: string, start: int, end: int, strings: array<string, bool>}>|null Classes by position; "strings" tells which constants are plain strings. */
     private ?array $classes = null;
 
-    /** @var array<string, string>|null Full class name by alias, in lower case; empty if it has several meanings. */
+    /** @var array<string, string>|null Full class name by alias, in lower case. */
     private ?array $imports = null;
 
     public function __construct(private readonly PhpTokens $tokens) {}
@@ -35,12 +37,24 @@ final class KnownConstants
             return $this->isStringInSelf($index, $constant);
         }
 
+        // With several namespaces in a file, a short name can mean a class in another file.
+        if (! str_starts_with($class, '\\') && $this->hasSeveralNamespaces()) {
+            return false;
+        }
+
         $fullName = $this->fullName($class);
 
         // Cases of the enum are the business of the FilamentEnum extractor.
         return $fullName === null
             ? $this->isStringInClass($class, $constant)
             : $fullName === self::FILAMENT_ENUM;
+    }
+
+    private function hasSeveralNamespaces(): bool
+    {
+        $namespaces = array_filter($this->tokens->all, static fn (PhpToken $token): bool => $token->id === T_NAMESPACE);
+
+        return count($namespaces) > 1;
     }
 
     private function isStringInSelf(int $index, string $constant): bool
@@ -61,7 +75,7 @@ final class KnownConstants
     {
         $found = [];
 
-        // Two namespaces in one file can contain the same class name.
+        // A class can be declared twice, once in each branch of a condition.
         foreach ($this->classes ??= $this->findClasses() as $class) {
             if ($class['name'] === $name) {
                 $found[] = $class['strings'][$constant] ?? false;
@@ -94,7 +108,10 @@ final class KnownConstants
         $classes = [];
 
         for ($index = 0; $index < $this->tokens->count; $index++) {
-            if (! $this->tokens->is($index, T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT) || $this->tokens->is($index - 1, T_DOUBLE_COLON)) {
+            // "A::class" and the argument name "class:" do not declare a class.
+            if (! $this->tokens->is($index, T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT)
+                || $this->tokens->is($index - 1, T_DOUBLE_COLON)
+                || $this->tokens->is($index + 1, ':')) {
                 continue;
             }
 
@@ -143,18 +160,30 @@ final class KnownConstants
         $imports = [];
 
         for ($index = 0; $index < $this->tokens->count; $index++) {
-            if (! $this->tokens->is($index, T_USE)) {
+            // Inside a class, "use" names a trait.
+            if (! $this->tokens->is($index, T_USE) || $this->isInClass($index)) {
                 continue;
             }
 
             $end = $this->tokens->find($index, $this->tokens->count, ';') ?? $this->tokens->count;
 
             foreach ($this->importedNames($index + 1, $end) as [$alias, $name]) {
-                $imports[$alias] = ($imports[$alias] ?? $name) === $name ? $name : '';
+                $imports[$alias] = $name;
             }
         }
 
         return $imports;
+    }
+
+    private function isInClass(int $index): bool
+    {
+        foreach ($this->classes ??= $this->findClasses() as $class) {
+            if ($class['start'] <= $index && $index < $class['end']) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
