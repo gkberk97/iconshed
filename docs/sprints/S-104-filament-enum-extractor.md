@@ -31,7 +31,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 
 ## Tests
 
-Unit tests per import form; a data test over all generated cases.
+Unit tests per import form, including each `@use` form; a data test over all generated cases.
 
 ## Dependencies
 
@@ -39,7 +39,10 @@ S-101.
 
 ## Decisions
 
-- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names. The enum is recognised by `@use('Filament\Support\Icons\Heroicon')` with or without an alias, a `use` statement in the file, or the fully qualified name.
+- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names. The enum is recognised by a `use` statement in the file, the fully qualified name, or any form of `@use` that Laravel accepts:
+  - `@use('Filament\Support\Icons\Heroicon')`, also without quotes or with a leading backslash;
+  - an alias as second argument, `@use('Filament\Support\Icons\Heroicon', 'H')`, or in the string, `'Filament\Support\Icons\Heroicon as H'`;
+  - a group, `@use('Filament\Support\Icons\{Heroicon, IconSize}')`.
 
 ## Open questions
 

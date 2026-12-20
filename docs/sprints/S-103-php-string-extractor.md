@@ -41,6 +41,7 @@ Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 
 - A string counts only if its prefix is in the list passed in: `'line-through'` is not an icon.
 - A prefix matches only as a whole segment followed by `-`.
 - Strings in comments are not counted.
+- The reported line is where the string with the icon name starts, or where the method name of a dynamic call stands. [S-102](S-102-blade-extractors.md) needs this to remove duplicates.
 - `PhpString` does not accept `*.blade.php` files ([ADR-0004](../adr/0004-blade-string-extractor.md)).
 - `composer.json` requires `ext-tokenizer`.
 - Scan time is measured (5 runs, median, environment recorded) and compared with the target: 1,000 Blade and 1,000 PHP files in under 2 seconds.

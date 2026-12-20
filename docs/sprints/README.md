@@ -32,6 +32,7 @@ Questions for the commands phase, found while reviewing S-101 and planning S-103
 - **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
 - **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read each set's own config, such as `blade-heroicons.prefix`? Fixed data from `spec/` is not enough, because a project can change the prefix.
 - **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.
+- **Adding a further set.** After the first `sync` the prefix list holds only the sets in use, so `'lucide-house'` in a project with only Heroicons is ignored: `sync` downloads nothing and `check` reports nothing. Proposal: `sync` and `check` warn about names with one of the other seven prefixes, and a config key adds a set.
 
 Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-list-fallback.md):
 

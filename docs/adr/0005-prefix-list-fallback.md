@@ -22,3 +22,4 @@ The design takes the known prefixes from the blade-icons config and the lock fil
 
 - The first scan of a new project can have more false matches than later ones.
 - The commands phase builds the list. The prefix data must then be part of the released package, so `.gitattributes` must stop excluding it.
+- Once a project has a set, a name from another set, such as `'lucide-house'` in a project with only Heroicons, is not found by the scan. How a further set joins the list is an open question in the sprint README.
