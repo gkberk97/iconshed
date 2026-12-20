@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
-// Loads every class of the installed package. A class that needs a development package stops with an error.
+// Loads every class of the installed package. A class that extends or implements something from a
+// development package stops with an error; composer-dependency-analyser finds other uses.
 
-$application = $argv[1] ?? exit("Usage: load-classes.php <application>\n");
+if (! isset($argv[1])) {
+    fwrite(STDERR, "Usage: load-classes.php <application>\n");
+    exit(1);
+}
+
+$application = $argv[1];
 $source = $application.'/vendor/gkberk97/iconshed/src';
 
 require $application.'/vendor/autoload.php';
@@ -14,6 +20,11 @@ $count = 0;
 
 foreach ($files as $file) {
     assert($file instanceof SplFileInfo);
+
+    if ($file->getExtension() !== 'php') {
+        continue;
+    }
+
     $class = 'Iconshed\\'.strtr(substr($file->getPathname(), strlen($source) + 1, -4), '/', '\\');
 
     if (! class_exists($class) && ! interface_exists($class) && ! trait_exists($class)) {

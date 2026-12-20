@@ -6,8 +6,10 @@ namespace Iconshed\Tests\Docs;
 
 use Iconshed\Tests\Support\TemporaryProject;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
+#[Group('tooling')]
 final class DocumentationTest extends TestCase
 {
     private const CARD = "# S-101: First card\n\n## Scope\n\n## Acceptance criteria\n\n## Tests\n\n## Dependencies\n\n## Open questions\n";
@@ -45,6 +47,24 @@ final class DocumentationTest extends TestCase
         $this->assertSame([], (new DocumentationChecker($this->project->root))->problems());
     }
 
+    #[DataProvider('harmlessDocuments')]
+    public function test_accepts(string $path, string $contents): void
+    {
+        $this->project->write($path, $contents);
+
+        $this->assertSame([], (new DocumentationChecker($this->project->root))->problems());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function harmlessDocuments(): iterable
+    {
+        yield 'links in code' => ['README.md', "Write `[card](S-NNN.md)`.\n\n```\n[x](gone.md)\n```\n"];
+        yield 'README next to the ADRs' => ['docs/adr/README.md', '# Decisions'];
+        yield 'rejected ADR' => ['docs/adr/0003-no.md', "# ADR-0003: No\n\n- **Status:** rejected\n- **Date:** 2026-12-20\n"];
+    }
+
     #[DataProvider('inconsistencies')]
     public function test_reports_inconsistency(string $path, string $contents, string $problem): void
     {
@@ -67,7 +87,10 @@ final class DocumentationTest extends TestCase
         yield 'wrong ADR heading' => ['docs/adr/0001-old.md', str_replace('# ADR-0001', '# ADR-0002', self::ADR), 'docs/adr/0001-old.md: the heading must start with "# ADR-0001: ".'];
         yield 'unknown ADR status' => ['docs/adr/0001-old.md', str_replace('superseded by', 'replaced by', self::ADR), 'docs/adr/0001-old.md: the status is missing or unknown.'];
         yield 'ADR without date' => ['docs/adr/0001-old.md', str_replace('2026-12-18', 'soon', self::ADR), 'docs/adr/0001-old.md: the date is missing.'];
-        yield 'one-sided supersession' => ['docs/adr/0002-new.md', "# ADR-0002: New\n\n- **Status:** accepted\n- **Date:** 2026-12-19\n", 'docs/adr/0002-new.md: it must name ADR-0001 under "Supersedes".'];
+        yield 'one-sided supersession' => ['docs/adr/0002-new.md', "# ADR-0002: New\n\n- **Status:** accepted\n- **Date:** 2026-12-19\n", 'docs/adr/0001-old.md: ADR-0002 does not name ADR-0001 under "Supersedes".'];
+        yield 'superseded ADR still accepted' => ['docs/adr/0001-old.md', "# ADR-0001: Old\n\n- **Status:** accepted\n- **Date:** 2026-12-18\n", 'docs/adr/0001-old.md: the status must be "superseded by ADR-0002".'];
+        yield 'two cards with one number' => ['docs/sprints/S-101-again.md', self::CARD, 'docs/sprints/S-101-again.md: another file has the same number.'];
+        yield 'two ADRs with one number' => ['docs/adr/0001-again.md', self::ADR, 'docs/adr/0001-again.md: another file has the same number.'];
         yield 'invalid JSON' => ['spec/data.json', '{', 'spec/data.json: invalid JSON, Syntax error.'];
         yield 'untested Laravel version' => ['composer.json', '{"require": {"illuminate/support": "^11.0 || ^12.0 || ^13.0"}}', 'composer.json allows Laravel 11, 12, 13, but CI tests 11, 12.'];
     }

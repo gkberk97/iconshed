@@ -25,14 +25,14 @@ actual="$(cd "$work/package" && LC_ALL=C ls -A | xargs)"
 [ "$actual" = "$expected" ] || fail "the release contains \"$actual\", expected \"$expected\""
 
 step "Install into Laravel $laravel"
-composer create-project "laravel/laravel:^$laravel.0" "$work/app" --prefer-dist --no-interaction --no-progress --quiet
+composer create-project "laravel/laravel:^$laravel.0" "$work/app" --prefer-dist --no-interaction --no-progress
 cd "$work/app"
 composer config repositories.iconshed \
     '{"type": "path", "url": "../package", "options": {"symlink": false, "versions": {"gkberk97/iconshed": "1.0.0"}}}'
-composer require gkberk97/iconshed:1.0.0 --no-interaction --no-progress --quiet
+composer require gkberk97/iconshed:1.0.0 --no-interaction --no-progress
 
 # From here on the application has only what a production server has.
-composer install --no-dev --no-interaction --no-progress --quiet
+composer install --no-dev --no-interaction --no-progress
 export APP_ENV=production APP_DEBUG=false
 
 step "Every class loads without development packages"
@@ -40,6 +40,9 @@ php "$repository/tests/EndToEnd/load-classes.php" "$work/app"
 
 step "Service provider is discovered"
 grep -q 'IconshedServiceProvider' bootstrap/cache/packages.php || fail "Laravel did not discover the service provider"
+
+step "Default config is loaded without publishing it"
+php artisan config:show iconshed >/dev/null || fail "the service provider does not load the config"
 
 step "Config can be published"
 php artisan vendor:publish --tag=iconshed-config --no-interaction

@@ -27,6 +27,7 @@ final readonly class DocumentationChecker
         return [
             ...$this->brokenLinks(),
             ...$this->unknownReferences(),
+            ...$this->duplicateNumbers(),
             ...$this->cardProblems(),
             ...$this->adrProblems(),
             ...$this->invalidJson(),
@@ -42,7 +43,9 @@ final readonly class DocumentationChecker
         $problems = [];
 
         foreach ($this->files(['*.md', 'docs', 'research'], 'md') as $path) {
-            preg_match_all('/\]\((?![a-z]+:)([^)#\s]+)/', $this->read($path), $matches);
+            // Links in code are examples.
+            $text = preg_replace('/^```.*?^```|`[^`\n]*`(?!\])/ms', '', $this->read($path)) ?? '';
+            preg_match_all('/\]\((?![a-z]+:)([^)#\s]+)/', $text, $matches);
 
             foreach ($matches[1] as $target) {
                 if (! file_exists(dirname($this->root.'/'.$path).'/'.$target)) {
@@ -73,6 +76,20 @@ final readonly class DocumentationChecker
         }
 
         return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function duplicateNumbers(): array
+    {
+        $known = [...array_values($this->cards()), ...array_values($this->adrs())];
+        $numbered = preg_grep('/\/(?:S-\d{3}|\d{4}-)[^\/]*$/', $this->files(['docs/sprints', 'docs/adr'], 'md')) ?: [];
+
+        return array_values(array_map(
+            static fn (string $path): string => "{$path}: another file has the same number.",
+            array_diff($numbered, $known),
+        ));
     }
 
     /**
@@ -123,7 +140,7 @@ final readonly class DocumentationChecker
                 $problems[] = "{$path}: the heading must start with \"# ADR-{$number}: \".";
             }
 
-            if (preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|superseded by \[ADR-(\d{4})\].*)$/m', $contents, $status) !== 1) {
+            if (preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|rejected|deprecated|superseded by \[ADR-(\d{4})\].*)$/m', $contents, $status) !== 1) {
                 $problems[] = "{$path}: the status is missing or unknown.";
             }
 
@@ -131,14 +148,34 @@ final readonly class DocumentationChecker
                 $problems[] = "{$path}: the date is missing.";
             }
 
-            $successor = $adrs[$status[1] ?? ''] ?? null;
+            $successor = $status[1] ?? null;
 
-            if ($successor !== null && ! str_contains($this->read($successor), "**Supersedes:** [ADR-{$number}]")) {
-                $problems[] = "{$successor}: it must name ADR-{$number} under \"Supersedes\".";
+            if ($successor !== null && ! in_array((string) $number, $this->supersededBy($adrs[$successor] ?? null), true)) {
+                $problems[] = "{$path}: ADR-{$successor} does not name ADR-{$number} under \"Supersedes\".";
+            }
+
+            foreach ($this->supersededBy($path) as $old) {
+                if (isset($adrs[$old]) && ! str_contains($this->read($adrs[$old]), "**Status:** superseded by [ADR-{$number}]")) {
+                    $problems[] = "{$adrs[$old]}: the status must be \"superseded by ADR-{$number}\".";
+                }
             }
         }
 
         return $problems;
+    }
+
+    /**
+     * @return list<string> Numbers of the ADRs that the given one replaces.
+     */
+    private function supersededBy(?string $path): array
+    {
+        if ($path === null || preg_match('/^- \*\*Supersedes:\*\* (.+)$/m', $this->read($path), $line) !== 1) {
+            return [];
+        }
+
+        preg_match_all('/\[ADR-(\d{4})\]/', $line[1], $matches);
+
+        return $matches[1];
     }
 
     /**
@@ -200,7 +237,9 @@ final readonly class DocumentationChecker
         $adrs = [];
 
         foreach ($this->files(['docs/adr'], 'md') as $path) {
-            $adrs[substr(basename($path), 0, 4)] = $path;
+            if (preg_match('/^\d{4}(?=-)/', basename($path), $match) === 1) {
+                $adrs[$match[0]] = $path;
+            }
         }
 
         return $adrs;
