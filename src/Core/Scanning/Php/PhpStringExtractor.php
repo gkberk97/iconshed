@@ -80,7 +80,7 @@ final readonly class PhpStringExtractor implements Extractor
         $calls = new IconCalls($tokens);
         $usages = [];
         $reportedUntil = 0;
-        $knownUntil = 0;
+        $known = [0, 0];
 
         for ($index = 0; $index < $tokens->count; $index++) {
             [$start, $end, $isDynamic] = $calls->argumentAt($index) ?? [0, 0, false];
@@ -90,20 +90,36 @@ final readonly class PhpStringExtractor implements Extractor
                 $reportedUntil = max($reportedUntil, $end);
             }
 
-            $knownUntil = $isDynamic ? $knownUntil : max($knownUntil, $end);
+            $known = $isDynamic || $end <= $known[1] ? $known : [$start, $end];
             $found = $this->nameOrFragmentAt($tokens, $index);
 
             if (is_string($found)) {
                 $usages[] = IconUsage::exact($found, $file->path, $this->lineOf($file, $tokens, $index));
-            } elseif ($found !== null && $index >= $reportedUntil && ! ($found[2] && $index < $knownUntil)) {
-                // Not reported again: a fragment inside a reported argument or concatenation. Not reported at all:
-                // a part of a string in a known argument, which can only be in a condition.
+            } elseif ($found !== null && $index >= $reportedUntil && ! ($found[2] && $this->isInCondition($tokens, $known, $index))) {
+                // Not reported again: a fragment inside a reported argument or concatenation.
                 $usages[] = IconUsage::dynamic($tokens->source($found[0], $found[1]), $file->path, $this->lineOf($file, $tokens, $index));
                 $reportedUntil = $found[1];
             }
         }
 
         return $usages;
+    }
+
+    /**
+     * Whether a part of a string can only be in a condition: the results of a known argument are plain values.
+     * Inside brackets it could also reach an icon in another way, such as "svg('bi-'.$b)" or "($i = 'bi-'.$b)".
+     *
+     * @param  array{int, int}  $known  The range of the last known icon argument.
+     */
+    private function isInCondition(PhpTokens $tokens, array $known, int $index): bool
+    {
+        [$position, $end] = $known;
+
+        while ($position < $index && $position < $end) {
+            $position = ($tokens->closingOf($position) ?? $position) + 1;
+        }
+
+        return $position === $index && $index < $end;
     }
 
     private function lineOf(SourceFile $file, PhpTokens $tokens, int $index): int
@@ -164,7 +180,7 @@ final readonly class PhpStringExtractor implements Extractor
             ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text),
             // A nowdoc has no escapes.
             str_contains($token->text, "'") => trim($text),
-            default => trim($this->escapes->inDoubleQuotes($text)),
+            default => $this->escapes->inDoubleQuotes(trim($text)),
         };
     }
 }

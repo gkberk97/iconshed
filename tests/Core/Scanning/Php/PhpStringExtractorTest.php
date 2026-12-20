@@ -57,8 +57,12 @@ final class PhpStringExtractorTest extends TestCase
         yield 'heredoc' => ["\$a =\n<<<X\n  heroicon-o-home\n  X;", ['2 exact heroicon-o-home']];
         yield 'nowdoc' => ["\$a = <<<'X'\nheroicon-o-home\nX;", ['1 exact heroicon-o-home']];
         yield 'escapes in double quotes' => ['$a = ["bi-\x78", "bi-\170", "\u{62}i-x", "bi-\u{0078}", "bi-\170\x", "bi-\570"];', ['1 exact bi-x', '1 exact bi-x', '1 exact bi-x', '1 exact bi-x', '1 exact bi-x']];
+        yield 'hex escape with a capital' => ['$a = "bi-\X78";', ['1 exact bi-x']];
+        yield 'other escapes' => ['$a = ["bi-\t", "bi-\r", "bi-\v", "bi-\e", "bi-\f", "bi-\$"];', []];
+        yield 'leading zeros of a code point' => ['$a = "bi-\u{0000000000000000000078}";', ['1 exact bi-x']];
         yield 'escapes in single quotes' => ["\$a = ['bi-\\x78', 'bi-\\\\x'];", []];
         yield 'escapes in a heredoc' => ["\$a = <<<X\nbi-\\x78\nX;", ['1 exact bi-x']];
+        yield 'escaped line break at the end of a heredoc' => ["\$a = <<<X\nbi-x\\n\nX;", []];
         yield 'no escapes in a nowdoc' => ["\$a = <<<'X'\nbi-\\x78\nX;", []];
         yield 'escapes that give no name' => ['$a = ["bi-\u{e9}", "bi-\n", "bi-\\x", "bi-\$x", "bi-\q"];', []];
         yield 'empty heredoc' => ["\$a = <<<X\nX; \$b = 'bi-x';", ['2 exact bi-x']];
@@ -147,6 +151,7 @@ final class PhpStringExtractorTest extends TestCase
     {
         yield 'compile error' => ["final abstract class A { const B = 'bi-x'; }", ['1 exact bi-x']];
         yield 'open string' => ["'bi-x'; \$a = \"bi-\$b", ['1 exact bi-x', '1 dynamic "bi-$b']];
+        yield 'code point too large' => ['"bi-\u{FFFFFFFFFFFFFFFFFFFFFFFF}";', []];
         yield 'open comment' => ["'bi-x'; /* 'bi-y'", ['1 exact bi-x']];
         yield 'open call' => ["\$a->icon(\$b; \$c = 'bi-x';", ['1 dynamic $b', '1 exact bi-x']];
         yield 'open call at the end' => ['$a->icon($b', ['1 dynamic $b']];

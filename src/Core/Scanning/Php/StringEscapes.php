@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Iconshed\Core\Scanning\Php;
 
 /**
- * Turns the text of a PHP string literal into its value, as PHP does.
+ * Turns the text of a PHP string literal into its value, as PHP does, apart from code points from FIRST_NON_ASCII on.
  */
 final readonly class StringEscapes
 {
@@ -25,7 +25,7 @@ final readonly class StringEscapes
     public function inDoubleQuotes(string $text): string
     {
         return (string) preg_replace_callback(
-            '/\\\\(?:x([0-9A-Fa-f]{1,2})|([0-7]{1,3})|u\{([0-9A-Fa-f]+)\}|([nrtvef\\\\$"]))/',
+            '/\\\\(?:[xX]([0-9A-Fa-f]{1,2})|([0-7]{1,3})|u\{0*([0-9A-Fa-f]{1,6})\}|([nrtvef\\\\$"]))/',
             fn (array $match): string => $this->decode($match[1], $match[2], $match[3], $match[4] ?? null) ?? $match[0],
             $text,
             flags: PREG_UNMATCHED_AS_NULL,

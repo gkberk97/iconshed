@@ -37,6 +37,7 @@ final class PhpIconCallsTest extends TestCase
         yield 'snake case' => ['$a->set_icon($b);', '$b'];
         yield 'snake case in capitals' => ['$a->NAVIGATION_ICON($b);', '$b'];
         yield 'word that starts like a getter' => ['$a->getawayIcon($b);', '$b'];
+        yield 'word that starts like a getter in capitals' => ['$a->GETAWAY_ICON($b);', '$b'];
         yield 'only the first argument' => ['$a->icon($b, $c);', '$b'];
         yield 'named argument' => ['$a->icon(size: $c, icon: $b);', '$b'];
         yield 'other named argument' => ['$a->icon(name: $b);', '$b'];
@@ -212,6 +213,23 @@ final class PhpIconCallsTest extends TestCase
             [IconUsage::exact('bi-x', 'app/a.php', 1), IconUsage::exact('bi-y', 'app/a.php', 1)],
             $this->usages("<?php \$a->icon('bi-'.\$b === \$c || \"bi-\$d\" ? 'bi-x' : 'bi-y');"),
         );
+    }
+
+    #[DataProvider('fragmentsLeavingTheCondition')]
+    public function test_fragment_that_can_leave_the_condition_is_reported(string $argument): void
+    {
+        $this->assertContains("'bi-'.\$b", $this->dynamicUsages("\$a->icon({$argument});"));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function fragmentsLeavingTheCondition(): iterable
+    {
+        yield 'assignment' => ["(\$i = 'bi-'.\$b) ? 'x' : 'y'"];
+        yield 'call' => ["svg('bi-'.\$b) ? 'x' : 'y'"];
+        yield 'closure' => ["(fn () => 'bi-'.\$b)() ? 'x' : 'y'"];
+        yield 'argument before the icon' => ["size: 'bi-'.\$b, icon: 'x'"];
     }
 
     public function test_fragment_as_a_result_of_a_known_argument_is_reported(): void
