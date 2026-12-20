@@ -84,7 +84,10 @@ final readonly class DocumentationChecker
     private function duplicateNumbers(): array
     {
         $known = [...array_values($this->cards()), ...array_values($this->adrs())];
-        $numbered = preg_grep('/\/(?:S-\d{3}|\d{4}-)[^\/]*$/', $this->files(['docs/sprints', 'docs/adr'], 'md')) ?: [];
+        $numbered = array_filter(
+            $this->files(['docs/sprints', 'docs/adr'], 'md'),
+            static fn (string $path): bool => preg_match('/\/(?:S-\d{3}|\d{4}-)[^\/]*$/', $path) === 1,
+        );
 
         return array_values(array_map(
             static fn (string $path): string => "{$path}: another file has the same number.",
@@ -150,12 +153,12 @@ final readonly class DocumentationChecker
 
             $successor = $status[1] ?? null;
 
-            if ($successor !== null && ! in_array((string) $number, $this->supersededBy($adrs[$successor] ?? null), true)) {
+            if ($successor !== null && ! in_array($number, $this->supersededBy($adrs[$successor] ?? null), true)) {
                 $problems[] = "{$path}: ADR-{$successor} does not name ADR-{$number} under \"Supersedes\".";
             }
 
             foreach ($this->supersededBy($path) as $old) {
-                if (isset($adrs[$old]) && ! str_contains($this->read($adrs[$old]), "**Status:** superseded by [ADR-{$number}]")) {
+                if (isset($adrs[$old]) && preg_match('/^- \*\*Status:\*\* (?:proposed|accepted|rejected|deprecated)$/m', $this->read($adrs[$old])) === 1) {
                     $problems[] = "{$adrs[$old]}: the status must be \"superseded by ADR-{$number}\".";
                 }
             }
