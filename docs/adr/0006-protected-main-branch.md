@@ -11,7 +11,7 @@ Nothing stopped a merge with a failed check, or a direct push to `main`. The pro
 ## Decision
 
 - A GitHub ruleset protects `main`: changes arrive only by pull request, the check `CI passed` must succeed, review threads must be resolved, and force pushes and deletion are blocked.
-- CodeRabbit reviews every pull request when asked by a comment. It requests changes while a major or critical finding is open, and approves when none is left. Smaller findings do not block the approval, but their threads must still be resolved: with one review an hour, three rounds of minor findings held up the first pull request for hours. One approval is required, and a new push dismisses it.
+- CodeRabbit reviews every pull request when asked by a comment. It requests changes while a major or critical finding is open, and approves when none is left. Smaller findings do not block the approval: with one review an hour, three rounds of minor findings held up the first pull request for hours. Their threads must still be resolved before a merge. One approval is required, and a new push dismisses it.
 - The author cannot make CodeRabbit approve with a comment (`allow_author_approval: false`).
 - `CI passed` is one job that needs all others, so the ruleset does not change when the matrix does. `WorkflowTest` checks that no job is left out.
 
