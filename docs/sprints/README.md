@@ -13,7 +13,7 @@
 | [S-107](S-107-corpus-tests.md) | Corpus test setup | S-101 to pin results; selection can start earlier | proposed |
 | [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
 | [S-109](S-109-static-analysis.md) | Local static analysis and architecture checks | - | done, PR #6 |
-| [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | done |
+| [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | done, PR #7 |
 
 Suggested order: S-101, S-109, S-103, S-102, S-104, S-105. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 

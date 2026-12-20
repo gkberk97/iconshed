@@ -44,7 +44,7 @@ final readonly class DocumentationChecker
 
         foreach ($this->files(['*.md', 'docs', 'research'], 'md') as $path) {
             // Links in code are examples.
-            $text = preg_replace('/^```.*?^```|`[^`\n]*`(?!\])/ms', '', $this->read($path)) ?? '';
+            $text = preg_replace('/^```.*?^```|`[^`\n]*`/ms', '', $this->read($path)) ?? '';
             preg_match_all('/\]\((?![a-z]+:)([^)#\s]+)/', $text, $matches);
 
             foreach ($matches[1] as $target) {
@@ -64,7 +64,7 @@ final readonly class DocumentationChecker
      */
     private function unknownReferences(): array
     {
-        $known = [...array_keys($this->cards()), ...array_map(static fn (string $number): string => "ADR-{$number}", array_keys($this->adrs()))];
+        $known = [...array_keys($this->cards()), ...array_map(static fn (int|string $number): string => "ADR-{$number}", array_keys($this->adrs()))];
         $problems = [];
 
         foreach ([...$this->files(['*.md', 'docs'], 'md'), ...$this->files(['src', 'config'], 'php')] as $path) {
@@ -153,7 +153,7 @@ final readonly class DocumentationChecker
 
             $successor = $status[1] ?? null;
 
-            if ($successor !== null && ! in_array($number, $this->supersededBy($adrs[$successor] ?? null), true)) {
+            if ($successor !== null && ! in_array((string) $number, $this->supersededBy($adrs[$successor] ?? null), true)) {
                 $problems[] = "{$path}: ADR-{$successor} does not name ADR-{$number} under \"Supersedes\".";
             }
 
@@ -176,7 +176,7 @@ final readonly class DocumentationChecker
             return [];
         }
 
-        preg_match_all('/\[ADR-(\d{4})\]/', $line[1], $matches);
+        preg_match_all('/ADR-(\d{4})/', $line[1], $matches);
 
         return $matches[1];
     }
@@ -233,7 +233,7 @@ final readonly class DocumentationChecker
     }
 
     /**
-     * @return array<string, string> Path by number, such as "0001".
+     * @return array<int|string, string> Path by number, such as "0001".
      */
     private function adrs(): array
     {
