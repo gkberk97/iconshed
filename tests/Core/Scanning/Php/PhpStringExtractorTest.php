@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Tests\Core\Scanning\Php;
+
+use ErrorException;
+use Iconshed\Core\Scanning\IconUsage;
+use Iconshed\Core\Scanning\KnownPrefixes;
+use Iconshed\Core\Scanning\Php\PhpStringExtractor;
+use Iconshed\Core\Scanning\SourceFile;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Icon calls are tested in PhpIconCallsTest.
+ */
+final class PhpStringExtractorTest extends TestCase
+{
+    public function test_supports_php_files_but_not_blade_files(): void
+    {
+        $extractor = new PhpStringExtractor(new KnownPrefixes);
+
+        $this->assertTrue($extractor->supports('app/Menu.php'));
+        $this->assertFalse($extractor->supports('resources/views/menu.blade.php'));
+        $this->assertFalse($extractor->supports('app/menu.js'));
+    }
+
+    /**
+     * @param  list<string>  $expected
+     */
+    #[DataProvider('strings')]
+    public function test_finds_icon_names_in_strings(string $code, array $expected): void
+    {
+        $this->assertSame($expected, $this->usages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function strings(): iterable
+    {
+        yield 'no icons' => ['return 1;', []];
+        yield 'single quotes' => ["\$a = 'heroicon-o-home';", ['1 exact heroicon-o-home']];
+        yield 'double quotes' => ['$a = "heroicon-o-home";', ['1 exact heroicon-o-home']];
+        yield 'binary string' => ["\$a = b'heroicon-o-home';", ['1 exact heroicon-o-home']];
+        yield 'same name twice' => ["['bi-x',\n'bi-x'];", ['1 exact bi-x', '2 exact bi-x']];
+        yield 'array keys and values' => ["['bi-a' => 'bi-b', 'x' => ['bi-c']];", ['1 exact bi-a', '1 exact bi-b', '1 exact bi-c']];
+        yield 'match arms' => [
+            "\$a = match (\$b) {\n1 => 'bi-a',\ndefault => 'bi-b',\n};",
+            ['2 exact bi-a', '3 exact bi-b'],
+        ];
+        yield 'named argument' => ["make(label: 'Home', icon: 'bi-house');", ['1 exact bi-house']];
+        yield 'constant' => ["class A { const ICON = 'bi-house'; }", ['1 exact bi-house']];
+        yield 'attribute' => ["#[Icon('bi-house')] class A {}", ['1 exact bi-house']];
+        yield 'default value' => ["function f(\$icon = 'bi-house') {}", ['1 exact bi-house']];
+        yield 'heredoc' => ["\$a =\n<<<X\n  heroicon-o-home\n  X;", ['2 exact heroicon-o-home']];
+        yield 'nowdoc' => ["\$a = <<<'X'\nheroicon-o-home\nX;", ['1 exact heroicon-o-home']];
+        yield 'empty heredoc' => ["\$a = <<<X\nX; \$b = 'bi-x';", ['2 exact bi-x']];
+        yield 'windows line endings' => ["\r\n\r\n\$a = 'bi-x';", ['3 exact bi-x']];
+        yield 'invalid utf-8 elsewhere' => ["\$a = \"\xF0\"; \$b = 'bi-x';", ['1 exact bi-x']];
+
+        yield 'line comment' => ["// 'bi-x'\n# 'bi-x'", []];
+        yield 'block comment' => ["/* 'bi-x' */ /** 'bi-x' */", []];
+        yield 'look-alike strings' => ["['line-through', 'bi', 'bing-x', 'a bi-x', 'bi-x y', 'x-bi-x', 'bi-weekly.'];", []];
+        yield 'html outside php' => ["?>'bi-x' <p class=\"bi-x\"><?php", []];
+    }
+
+    /**
+     * @param  list<string>  $expected
+     */
+    #[DataProvider('fragments')]
+    public function test_reports_fragments_as_dynamic(string $code, array $expected): void
+    {
+        $this->assertSame($expected, $this->usages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function fragments(): iterable
+    {
+        yield 'concatenation' => ["\$a = 'heroicon-o-'.\$name;", ["1 dynamic 'heroicon-o-'.\$name"]];
+        yield 'concatenation in the middle' => ["f('heroicon-'.g(\$a, 'b').'-home', 1);", ["1 dynamic 'heroicon-'.g(\$a, 'b').'-home'"]];
+        yield 'concatenation after a full name' => ["\$a = 'bi-arrow'.\$b;", ["1 dynamic 'bi-arrow'.\$b"]];
+        yield 'concatenation up to the end of the file' => ["\$a = 'bi-'.\$b", ["1 dynamic 'bi-'.\$b"]];
+        yield 'concatenation in an array key' => ["['bi-'.\$a => 1];", ["1 dynamic 'bi-'.\$a"]];
+        yield 'concatenation before the name' => ["\$a = \$b.'bi-house';", ['1 exact bi-house']];
+        yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];
+        yield 'format' => ["sprintf('heroicon-%s-home', \$a);", ["1 dynamic 'heroicon-%s-home'"]];
+        yield 'interpolation' => ['$a = "heroicon-o-$name";', ['1 dynamic "heroicon-o-$name"']];
+        yield 'interpolation after a full name' => ['$a = "bi-arrow{$b->c(1)}";', ['1 dynamic "bi-arrow{$b->c(1)}"']];
+        yield 'interpolation in a binary string' => ['$a = b"bi-$b";', ['1 dynamic b"bi-$b"']];
+        yield 'interpolation in a heredoc' => ["\$a = <<<X\n  bi-\$b\n  X;", ["1 dynamic <<<X\n  bi-\$b\n  X"]];
+        yield 'names inside an interpolation' => ['$a = "x {$b["bi-x"]} {$c["bi-$d"]}";', ['1 exact bi-x', '1 dynamic "bi-$d"']];
+        yield 'interpolation without a prefix' => ['$a = "$b bi-x"; $c = "{$d}-bi-x";', []];
+        yield 'interpolated sentence' => ['$a = "bi-weekly report $b";', []];
+    }
+
+    public function test_warns_about_a_syntax_error_and_still_finds_icons(): void
+    {
+        $result = $this->extractor()->extract(new SourceFile('app/a.php', "<?php\n\$a = ['bi-a', );\n\$b = 'bi-b'; // 'bi-c'"));
+
+        $this->assertEquals([IconUsage::exact('bi-a', 'app/a.php', 2), IconUsage::exact('bi-b', 'app/a.php', 3)], $result->usages);
+        $this->assertCount(1, $result->warnings);
+        $this->assertSame(['app/a.php', 2], [$result->warnings[0]->file, $result->warnings[0]->line]);
+    }
+
+    /**
+     * @param  list<string>  $expected
+     */
+    #[DataProvider('brokenFiles')]
+    public function test_broken_file_does_not_stop_the_scan(string $code, array $expected): void
+    {
+        $file = new SourceFile('app/a.php', '<?php '.$code);
+
+        $this->assertCount(1, $this->extractor()->extract($file)->warnings);
+        $this->assertSame($expected, $this->usages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function brokenFiles(): iterable
+    {
+        yield 'compile error' => ["final abstract class A { const B = 'bi-x'; }", ['1 exact bi-x']];
+        yield 'open string' => ["'bi-x'; \$a = \"bi-\$b", ['1 exact bi-x', '1 dynamic "bi-$b']];
+        yield 'open comment' => ["'bi-x'; /* 'bi-y'", ['1 exact bi-x']];
+        yield 'open call' => ["\$a->icon(\$b; \$c = 'bi-x';", ['1 dynamic $b', '1 exact bi-x']];
+        yield 'open call at the end' => ['$a->icon($b', ['1 dynamic $b']];
+        yield 'wrong brackets' => ["\$a->icon([\$b); \$c = 'bi-x';", ['1 dynamic [$b', '1 exact bi-x']];
+        yield 'open ternary' => ['$a->icon($b ? 1);', ['1 dynamic $b ? 1']];
+        yield 'open match' => ['$a->icon(match ($b));', ['1 dynamic match ($b)']];
+        yield 'empty condition' => ['$a->icon(?: 1);', ['1 dynamic ?: 1']];
+    }
+
+    public function test_deprecated_syntax_does_not_reach_the_error_handler(): void
+    {
+        set_error_handler(static function (int $level, string $message): never {
+            throw new ErrorException($message, 0, $level);
+        });
+
+        try {
+            $result = $this->extractor()->extract(new SourceFile('app/a.php', "<?php \$a = (integer) 'bi-x';"));
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertCount(1, $result->usages);
+        $this->assertSame([], $result->warnings);
+    }
+
+    private function extractor(): PhpStringExtractor
+    {
+        return new PhpStringExtractor(new KnownPrefixes(['heroicon', 'bi']));
+    }
+
+    /**
+     * @return list<string> Such as "1 exact bi-x", in the order of the code.
+     */
+    private function usages(string $code): array
+    {
+        return array_map(
+            static fn (IconUsage $usage): string => $usage->line.($usage->name === null ? " dynamic {$usage->expression}" : " exact {$usage->name}"),
+            $this->extractor()->extract(new SourceFile('app/a.php', '<?php '.$code))->usages,
+        );
+    }
+}

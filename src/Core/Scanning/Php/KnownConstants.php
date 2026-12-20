@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Core\Scanning\Php;
+
+/**
+ * Decides whether the value of "Name::CONSTANT" is known without reading another file.
+ */
+final class KnownConstants
+{
+    private const FILAMENT_ENUM = 'filament\support\icons\heroicon';
+
+    /** @var list<array{name: string, start: int, end: int, strings: array<string, bool>}>|null Classes by position; "strings" tells which constants are plain strings. */
+    private ?array $classes = null;
+
+    /** @var array<string, string>|null Full class name by alias, in lower case; empty if it has several meanings. */
+    private ?array $imports = null;
+
+    public function __construct(private readonly PhpTokens $tokens) {}
+
+    /**
+     * @param  int  $index  Index of the class name.
+     */
+    public function has(int $index): bool
+    {
+        $class = strtolower($this->tokens->all[$index]->text);
+        $constant = $this->tokens->all[$index + 2]->text;
+
+        if (preg_match('/^(?!class$)[a-z_\x80-\xff]/Di', $constant) !== 1) {
+            return false;
+        }
+
+        if ($class === 'self') {
+            return $this->isStringInSelf($index, $constant);
+        }
+
+        $fullName = $this->fullName($class);
+
+        // Cases of the enum are the business of the FilamentEnum extractor.
+        return $fullName === null
+            ? $this->isStringInClass($class, $constant)
+            : $fullName === self::FILAMENT_ENUM;
+    }
+
+    private function isStringInSelf(int $index, string $constant): bool
+    {
+        $isString = false;
+
+        // An inner class comes after the one around it, so the last match is "self".
+        foreach ($this->classes ??= $this->findClasses() as $class) {
+            if ($class['start'] <= $index && $index < $class['end']) {
+                $isString = $class['strings'][$constant] ?? false;
+            }
+        }
+
+        return $isString;
+    }
+
+    private function isStringInClass(string $name, string $constant): bool
+    {
+        $found = [];
+
+        // Two namespaces in one file can contain the same class name.
+        foreach ($this->classes ??= $this->findClasses() as $class) {
+            if ($class['name'] === $name) {
+                $found[] = $class['strings'][$constant] ?? false;
+            }
+        }
+
+        return $found !== [] && ! in_array(false, $found, true);
+    }
+
+    /**
+     * The name as the imports of the file complete it, or null if they do not mention it.
+     */
+    private function fullName(string $name): ?string
+    {
+        if (str_starts_with($name, '\\')) {
+            return substr($name, 1);
+        }
+
+        [$first, $rest] = [...explode('\\', $name, 2), null];
+        $import = ($this->imports ??= $this->findImports())[$first] ?? null;
+
+        return $import === null || $rest === null ? $import : "{$import}\\{$rest}";
+    }
+
+    /**
+     * @return list<array{name: string, start: int, end: int, strings: array<string, bool>}>
+     */
+    private function findClasses(): array
+    {
+        $classes = [];
+
+        for ($index = 0; $index < $this->tokens->count; $index++) {
+            if (! $this->tokens->is($index, T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT) || $this->tokens->is($index - 1, T_DOUBLE_COLON)) {
+                continue;
+            }
+
+            $start = $this->tokens->find($index, $this->tokens->count, '{');
+
+            if ($start !== null) {
+                $end = $this->tokens->closingOf($start) ?? $this->tokens->count;
+                $name = $this->tokens->is($index + 1, T_STRING) ? strtolower($this->tokens->all[$index + 1]->text) : '';
+                $classes[] = ['name' => $name, 'start' => $start, 'end' => $end, 'strings' => $this->findStrings($start + 1, $end)];
+            }
+        }
+
+        return $classes;
+    }
+
+    /**
+     * @return array<string, bool> Whether the value is a plain string, by name of the constant or enum case.
+     */
+    private function findStrings(int $start, int $end): array
+    {
+        $strings = [];
+
+        while (($start = $this->tokens->find($start, $end, T_CONST, T_CASE)) !== null) {
+            $statementEnd = $this->tokens->find($start, $end, ';') ?? $end;
+
+            foreach ($this->tokens->splitAtCommas($start + 1, $statementEnd) as [$from, $to]) {
+                $equals = $this->tokens->find($from, $to, '=');
+
+                if ($equals !== null) {
+                    $strings[$this->tokens->all[$equals - 1]->text] = $to === $equals + 2
+                        && $this->tokens->is($equals + 1, T_CONSTANT_ENCAPSED_STRING);
+                }
+            }
+
+            $start = $statementEnd;
+        }
+
+        return $strings;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function findImports(): array
+    {
+        $imports = [];
+
+        for ($index = 0; $index < $this->tokens->count; $index++) {
+            if (! $this->tokens->is($index, T_USE)) {
+                continue;
+            }
+
+            $end = $this->tokens->find($index, $this->tokens->count, ';') ?? $this->tokens->count;
+
+            foreach ($this->importedNames($index + 1, $end) as [$alias, $name]) {
+                $imports[$alias] = ($imports[$alias] ?? $name) === $name ? $name : '';
+            }
+        }
+
+        return $imports;
+    }
+
+    /**
+     * Reads "A\B", "A\B as C" and "A\{B, C as D}". Imported functions and constants have another form.
+     *
+     * @return list<array{string, string}> Alias and full name.
+     */
+    private function importedNames(int $start, int $end, string $prefix = ''): array
+    {
+        $names = [];
+
+        foreach ($this->tokens->splitAtCommas($start, $end) as [$from, $to]) {
+            $name = strtolower($prefix.ltrim($this->tokens->all[$from]->text, '\\'));
+            $closing = $this->tokens->closingOf($from + 2);
+
+            if ($to === $from + 1) {
+                $names[] = [substr((string) strrchr("\\{$name}", '\\'), 1), $name];
+            } elseif ($to === $from + 3 && $this->tokens->is($from + 1, T_AS)) {
+                $names[] = [strtolower($this->tokens->all[$from + 2]->text), $name];
+            } elseif ($this->tokens->is($from + 1, T_NS_SEPARATOR) && $closing !== null) {
+                $names = [...$names, ...$this->importedNames($from + 3, $closing, $name.'\\')];
+            }
+        }
+
+        return $names;
+    }
+}

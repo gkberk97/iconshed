@@ -1,0 +1,11 @@
+{
+    "heroicon": { "set": "Heroicons", "iconify": ["heroicons"] },
+    "fas": { "set": "Font Awesome", "iconify": ["fa7-solid", "fa6-solid"] },
+    "far": { "set": "Font Awesome", "iconify": ["fa7-regular", "fa6-regular"] },
+    "fab": { "set": "Font Awesome", "iconify": ["fa7-brands", "fa6-brands"] },
+    "lucide": { "set": "Lucide", "iconify": ["lucide"] },
+    "ri": { "set": "Remix Icon", "iconify": ["ri"] },
+    "tabler": { "set": "Tabler Icons", "iconify": ["tabler"] },
+    "phosphor": { "set": "Phosphor", "iconify": ["ph"] },
+    "bi": { "set": "Bootstrap Icons", "iconify": ["bi"] }
+}

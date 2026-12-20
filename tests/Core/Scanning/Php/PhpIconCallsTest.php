@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Tests\Core\Scanning\Php;
+
+use Iconshed\Core\Scanning\IconUsage;
+use Iconshed\Core\Scanning\KnownPrefixes;
+use Iconshed\Core\Scanning\Php\PhpStringExtractor;
+use Iconshed\Core\Scanning\SourceFile;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Which icon calls PhpStringExtractor reports as dynamic.
+ */
+final class PhpIconCallsTest extends TestCase
+{
+    #[DataProvider('calls')]
+    public function test_reports_calls_that_pass_a_dynamic_icon(string $code, ?string $expression): void
+    {
+        $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function calls(): iterable
+    {
+        yield 'icon' => ['$a->icon($b);', '$b'];
+        yield 'nullsafe' => ['$a?->icon($b);', '$b'];
+        yield 'static' => ['A::icon($b);', '$b'];
+        yield 'method ending in Icon' => ['$a->descriptionIcon($b);', '$b'];
+        yield 'setter' => ['$a->setIcon($b);', '$b'];
+        yield 'word that starts like a getter' => ['$a->getawayIcon($b);', '$b'];
+        yield 'only the first argument' => ['$a->icon($b, $c);', '$b'];
+        yield 'named argument' => ['$a->icon(size: $c, icon: $b);', '$b'];
+        yield 'other named argument' => ['$a->icon(name: $b);', '$b'];
+        yield 'spread' => ['$a->icon(...$b);', '...$b'];
+        yield 'comment in the argument' => ['$a->icon( /* c */ $b /* d */ );', '$b'];
+
+        yield 'getter' => ['$a->getIcon($b);', null];
+        yield 'getter of another icon' => ['$a->getModalIcon($b);', null];
+        yield 'other method' => ['$a->iconColor($b); $a->silicon($b);', null];
+        yield 'variable method' => ['$a->$myIcon($b);', null];
+        yield 'property' => ['$a->icon; $a->icon = ($b);', null];
+        yield 'declaration' => ['function icon($b) {}', null];
+        yield 'function' => ['icon($b);', null];
+        yield 'no argument' => ['$a->icon();', null];
+        yield 'closure of the method' => ['$a->icon(...);', null];
+        yield 'comment' => ['// $a->icon($b)', null];
+    }
+
+    #[DataProvider('arguments')]
+    public function test_knows_whether_an_argument_is_dynamic(string $argument, bool $isDynamic): void
+    {
+        $this->assertSame($isDynamic ? [$argument] : [], $this->dynamicUsages("\$a->icon({$argument});"));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function arguments(): iterable
+    {
+        $known = [
+            "'bi-x'", '"home"', "('bi-x')", "<<<X\nbi-x\nX", 'null', 'NULL', '\null', 'true', 'false',
+            "\$b ? 'bi-x' : null", "\$b ? 'bi-x' : (\$c ? 'bi-y' : 'bi-z')", "\$b ? \$c ? 'x' : 'y' : 'z'", "'bi-x' ?: 'bi-y'",
+            "\$b->c(fn (): ?int => 1) === 'd' ? 'bi-x' : 'bi-y'", "static::isOpen() ? 'bi-x' : 'bi-y'", "\"\$b?\" ? 'x' : 'y'",
+            "match (\$b) { 1, 2 => 'bi-x', \$c->d() => null, default => \$e ? 'y' : 'z' }", 'match (true) { default => throw new A($b) }',
+            "\$b ? 'bi-x' : throw new A",
+        ];
+        $dynamic = [
+            '$b', '$this->b', 'b()', 'B::c()', 'self::b()', 'B', "'bi-' . \$b", "'bi-x' . 'y'", '"bi-$b"', "\$b ?? 'bi-x'", "\$b ?: 'bi-x'",
+            "fn () => 'bi-x'", "static fn () => 'bi-x'", "fn () => \$b ? 'x' : 'y'", "function (): ?string { return 'bi-x'; }", "#[A] fn () => \$b ? 'x' : 'y'",
+            "\$b ? \$c : 'bi-x'", "\$b ? 'bi-x' : \$c", "\$b ? fn (): string => 'x' : 'y'", "\$b ?? fn () => \$c ? 'x' : 'y'",
+            "\$b = 'bi-x'", "\$b .= \$c ? 'x' : 'y'", "\$b ??= \$c ? 'x' : 'y'", "yield \$b ? 'x' : 'y'",
+            "match (\$b) { 1 => 'bi-x', default => \$c }", "match (\$b) { 1 => fn () => 'x' }", "match (\$b) { 1 => 'x' } . 'y'", "['bi-x'][\$b]",
+        ];
+
+        foreach ($known as $argument) {
+            yield $argument => [$argument, false];
+        }
+
+        foreach ($dynamic as $argument) {
+            yield $argument => [$argument, true];
+        }
+    }
+
+    #[DataProvider('constants')]
+    public function test_knows_constants_of_the_same_file(string $code, ?string $expression): void
+    {
+        $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function constants(): iterable
+    {
+        yield 'self' => ["class A { const B = 'x'; function c() { \$this->icon(self::B); } }", null];
+        yield 'self in any case' => ["class A { const B = 'x'; function c() { \$this->icon(SELF::B); } }", null];
+        yield 'class name' => ["\$a->icon(A::B); final class A { private const B = 'x'; }", null];
+        // Before PHP 8.3 this is a syntax error.
+        if (PHP_VERSION_ID >= 80300) {
+            yield 'constant with a type' => ["class A { const string B = 'x'; function c() { \$this->icon(self::B); } }", null];
+        }
+
+        yield 'second in a list' => ["\$a->icon(A::C); interface A { const B = [1, 2], C = 'x'; }", null];
+        yield 'constant named like a keyword' => ["\$a->icon(A::DEFAULT); trait A { const DEFAULT = 'x'; }", null];
+        yield 'enum case' => ["\$a->icon(A::B); enum A: string { case B = 'x'; }", null];
+        yield 'anonymous class' => ["new class { const B = 'x'; function c() { \$this->icon(self::B); } };", null];
+        yield 'class in a namespace block' => ["namespace N { class A { const B = 'x'; } \$a->icon(A::B); }", null];
+        yield 'two classes' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(A::B); } }", null];
+
+        yield 'self of another class' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(self::B); } }", 'self::B'];
+        yield 'self around an anonymous class' => ["class A { const B = D; function c() { new class { const B = 'x'; }; \$this->icon(self::B); } }", 'self::B'];
+        yield 'static can be overridden' => ["class A { const B = 'x'; function c() { \$this->icon(static::B); } }", 'static::B'];
+        yield 'other value' => ["class A { const B = 'x'.C; function c() { \$this->icon(self::B); } }", 'self::B'];
+        yield 'not in the class' => ['class A extends Z { function c() { $this->icon(self::B); } }', 'self::B'];
+        yield 'other class' => ['$a->icon(A::B);', 'A::B'];
+        yield 'case of a switch' => ["class A { function c() { switch (1) { case 1: \$b = 'x'; } \$this->icon(self::b); } }", 'self::b'];
+        yield 'unit enum case' => ['$a->icon(A::B); enum A { case B; }', 'A::B'];
+        yield 'class constant' => ['class A { function c() { $this->icon(self::class); } }', 'self::class'];
+        yield 'static property' => ["class A { const B = 'x'; static \$B; function c() { \$this->icon(self::\$B); } }", 'self::$B'];
+        yield 'imported class with the same name' => ["use M\A; namespace\A::b(); \$a->icon(A::B); class A { const B = 'x'; }", 'A::B'];
+        yield 'same class name in two namespaces' => ["namespace M { class A { const B = 'x'; } } namespace N { class A { const B = C; } \$a->icon(A::B); }", 'A::B'];
+    }
+
+    #[DataProvider('enums')]
+    public function test_recognises_the_filament_enum_by_its_import(string $code, ?string $expression): void
+    {
+        $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function enums(): iterable
+    {
+        yield 'import' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
+        yield 'import with a leading backslash' => ['use \Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
+        yield 'alias' => ['use Filament\Support\Icons\Heroicon as Icon; $a->icon(Icon::Home);', null];
+        yield 'list' => ['use A\B, Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
+        yield 'group' => ["use Filament\Support\Icons\{\n  Other,\n  Heroicon as Icon,\n}; \$a->icon(Icon::Home);", null];
+        yield 'group higher up' => ['use Filament\Support\{Colors\Color, Icons\Heroicon}; $a->icon(Heroicon::Home);', null];
+        yield 'imported namespace' => ['use Filament\Support\Icons; $a->icon(Icons\Heroicon::Home);', null];
+        yield 'full name' => ['$a->icon(\Filament\Support\Icons\Heroicon::Home);', null];
+        yield 'in a ternary' => ['use Filament\Support\Icons\Heroicon; $a->icon($b ? Heroicon::Home : Heroicon::OutlinedHome);', null];
+
+        yield 'no import' => ['$a->icon(Heroicon::Home);', 'Heroicon::Home'];
+        yield 'other enum' => ['use App\Enums\Heroicon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
+        yield 'other name after an alias' => ['use Filament\Support\Icons\Heroicon as Icon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
+        yield 'import in a comment' => ['// use Filament\Support\Icons\Heroicon;'."\n".'$a->icon(Heroicon::Home);', 'Heroicon::Home'];
+        yield 'function import' => ['use function Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
+        yield 'method call' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::from($b));', 'Heroicon::from($b)'];
+        yield 'different imports in two namespaces' => [
+            'namespace M { use Filament\Support\Icons\Heroicon; } namespace N { use App\Heroicon; $a->icon(Heroicon::Home); }',
+            'Heroicon::Home',
+        ];
+        yield 'variables of a closure' => ['$f = function () use ($b) {}; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
+    }
+
+    public function test_names_inside_a_dynamic_argument_are_also_exact(): void
+    {
+        $this->assertEquals([
+            IconUsage::dynamic("fn (\$state) => \$state\n    ? 'bi-check'\n    : 'bi-x'", 'app/a.php', 2),
+            IconUsage::exact('bi-check', 'app/a.php', 3),
+            IconUsage::exact('bi-x', 'app/a.php', 4),
+        ], $this->usages("<?php \$a\n->icon(fn (\$state) => \$state\n    ? 'bi-check'\n    : 'bi-x');"));
+    }
+
+    public function test_fragment_inside_a_dynamic_argument_is_not_reported_again(): void
+    {
+        $this->assertEquals(
+            [IconUsage::dynamic("'bi-'.\$b", 'app/a.php', 1)],
+            $this->usages("<?php \$a->icon('bi-'.\$b);"),
+        );
+    }
+
+    public function test_fragment_as_a_known_argument_is_reported(): void
+    {
+        $this->assertEquals([IconUsage::dynamic("'bi-'", 'app/a.php', 1)], $this->usages("<?php \$a->icon('bi-');"));
+    }
+
+    public function test_reports_a_dynamic_call_inside_another_one(): void
+    {
+        $this->assertEquals(
+            [IconUsage::dynamic('fn () => $b->icon($c)', 'app/a.php', 1), IconUsage::dynamic('$c', 'app/a.php', 1)],
+            $this->usages('<?php $a->icon(fn () => $b->icon($c));'),
+        );
+    }
+
+    /**
+     * @return list<IconUsage>
+     */
+    private function usages(string $contents): array
+    {
+        $result = (new PhpStringExtractor(new KnownPrefixes(['heroicon', 'bi'])))->extract(new SourceFile('app/a.php', $contents));
+
+        $this->assertSame([], $result->warnings);
+
+        return $result->usages;
+    }
+
+    /**
+     * @return list<string> Their expressions.
+     */
+    private function dynamicUsages(string $code): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (IconUsage $usage): ?string => $usage->expression,
+            $this->usages('<?php '.$code),
+        ), is_string(...)));
+    }
+}

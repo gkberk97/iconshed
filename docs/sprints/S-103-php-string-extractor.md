@@ -36,6 +36,17 @@ Tokenizer or regular expressions, prototype on 1,000 PHP files (2.4 MB) from 30 
 | Tokenizer | 37 ms | 262 |
 | Tokenizer, only for files containing a quoted prefix | 15 ms | 262 |
 
+Result of the finished extractor on 60 random projects from `research/repos.txt` (8,538 PHP files below `app/`): 7,551 exact and 624 dynamic usages. A separate regular expression for quoted names found 4 more names, in 3 files. They are attributes in Blade code inside a PHP heredoc, such as `icon="tabler-plus"`. The whole string is not an icon name there, so this card does not find them; see the note in the [sprint README](README.md).
+
+Scan time, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcache off, WSL, files from the same projects. It includes finding and reading the files:
+
+| Files | Time | Peak memory |
+| --- | --- | --- |
+| 1,000 PHP (2.8 MB) | 258 ms | 17 MB |
+| 1,000 PHP and 1,000 Blade (6.7 MB) | 269 ms | 17 MB |
+
+The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
+
 ## Acceptance criteria
 
 - A string counts only if its prefix is in the list passed in: `'line-through'` is not an icon.

@@ -13,11 +13,11 @@
     ],
     "require": {
         "php": "^8.2",
+        "ext-tokenizer": "*",
         "blade-ui-kit/blade-icons": "^1.8",
         "illuminate/support": "^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
-        "ext-tokenizer": "*",
         "larastan/larastan": "^3.1",
         "laravel/pint": "^1.18",
         "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",

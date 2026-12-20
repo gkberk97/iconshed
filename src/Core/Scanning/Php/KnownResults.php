@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Core\Scanning\Php;
+
+/**
+ * Decides whether every value an expression can give is written in the same file.
+ *
+ * In doubt the answer is no: a wrong yes hides an icon, a wrong no only reports a usage too many.
+ */
+final readonly class KnownResults
+{
+    /** A "?" after one of these belongs to its right side and does not decide the result. */
+    private const REACHING_OVER_TERNARY = [
+        T_FN, T_FUNCTION, T_THROW, T_YIELD, T_YIELD_FROM, T_PRINT, T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE,
+        '=', T_CONCAT_EQUAL, T_COALESCE_EQUAL, T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_MOD_EQUAL,
+        T_POW_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL,
+    ];
+
+    public function __construct(
+        private PhpTokens $tokens,
+        private KnownConstants $constants,
+    ) {}
+
+    public function has(int $start, int $end): bool
+    {
+        if ($start >= $end) {
+            return false;
+        }
+
+        if ($this->tokens->is($start, '(') && $this->tokens->closingOf($start) === $end - 1) {
+            return $this->has($start + 1, $end - 1);
+        }
+
+        // It gives no value at all.
+        if ($this->tokens->is($start, T_THROW)) {
+            return true;
+        }
+
+        $question = $this->tokens->find($start, $end, '?');
+
+        return match (true) {
+            $question !== null => $this->hasInTernary($start, $question, $end),
+            $this->tokens->is($start, T_MATCH) => $this->hasInMatch($start, $end),
+            default => $this->isPlainValue($start, $end),
+        };
+    }
+
+    private function hasInTernary(int $start, int $question, int $end): bool
+    {
+        $colon = $this->colonOf($question, $end);
+
+        if ($colon === null || $this->tokens->find($start, $question, ...self::REACHING_OVER_TERNARY) !== null) {
+            return false;
+        }
+
+        // In "a ?: b" the condition is also a result.
+        $isFirstKnown = $colon === $question + 1
+            ? $this->has($start, $question)
+            : $this->has($question + 1, $colon);
+
+        return $isFirstKnown && $this->has($colon + 1, $end);
+    }
+
+    private function colonOf(int $question, int $end): ?int
+    {
+        $depth = 0;
+
+        for ($index = $question; $index !== null; $index = $this->tokens->find($index + 1, $end, '?', ':')) {
+            $depth += $this->tokens->is($index, '?') ? 1 : -1;
+
+            if ($depth === 0) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    private function hasInMatch(int $start, int $end): bool
+    {
+        $subjectEnd = $this->tokens->closingOf($start + 1);
+
+        if ($subjectEnd === null || $this->tokens->closingOf($subjectEnd + 1) !== $end - 1) {
+            return false;
+        }
+
+        foreach ($this->tokens->splitAtCommas($subjectEnd + 2, $end - 1) as [$armStart, $armEnd]) {
+            $arrow = $this->tokens->find($armStart, $armEnd, T_DOUBLE_ARROW);
+
+            // A part without an arrow is one of several conditions: "1, 2 => ...".
+            if ($arrow !== null && ! $this->has($arrow + 1, $armEnd)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function isPlainValue(int $start, int $end): bool
+    {
+        return match ($end - $start) {
+            1 => $this->tokens->is($start, T_CONSTANT_ENCAPSED_STRING)
+                || in_array(strtolower(ltrim($this->tokens->all[$start]->text, '\\')), ['null', 'true', 'false'], true),
+            3 => $this->tokens->is($start, T_START_HEREDOC)
+                ? $this->tokens->is($start + 1, T_ENCAPSED_AND_WHITESPACE)
+                : $this->tokens->is($start + 1, T_DOUBLE_COLON) && $this->constants->has($start),
+            default => false,
+        };
+    }
+}

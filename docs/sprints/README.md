@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - | done, PR #1 |
 | [S-102](S-102-blade-extractors.md) | `BladeComponent`, `BladeDirective` and `BladeString` extractors | S-101, S-103 (prefix list) | proposed |
-| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | approved, next |
+| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | in review |
 | [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101 | proposed |
 | [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101 | proposed |
 | [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | proposed |
@@ -34,6 +34,10 @@ Questions for the commands phase, found while reviewing S-101 and planning S-103
 - **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
 - **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read each set's own config, such as `blade-heroicons.prefix`? Fixed data from `spec/` is not enough, because a project can change the prefix.
 - **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.
+
+Question for S-102, found while measuring S-103:
+
+- **Blade code in PHP strings.** A heredoc such as `Blade::render(<<<'BLADE' ... icon="tabler-plus" ... BLADE)` contains icons that no extractor finds: 4 names in 2 of 60 projects. The design allows no missed icon. Proposal: `BladeString` and `BladeComponent` also read the heredocs of PHP files.
 
 Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-list-fallback.md):
 
