@@ -25,8 +25,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Directories searched for icon usages, relative to the application root.
-    | Add folders such as "Modules" or "packages" here. The "vendor",
-    | "node_modules" and "storage" directories are always excluded.
+    | Add folders such as "Modules" or "packages" here. Composer and npm
+    | dependencies and the root "storage" directory are always excluded.
     |
     */
 

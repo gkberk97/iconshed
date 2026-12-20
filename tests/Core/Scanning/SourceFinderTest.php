@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Tests\Core\Scanning;
+
+use Iconshed\Core\Scanning\FoundSources;
+use Iconshed\Core\Scanning\ScanWarning;
+use Iconshed\Core\Scanning\SourceFinder;
+use Iconshed\Tests\Support\TemporaryProject;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use PHPUnit\Framework\TestCase;
+
+final class SourceFinderTest extends TestCase
+{
+    private TemporaryProject $project;
+
+    protected function setUp(): void
+    {
+        $this->project = new TemporaryProject;
+    }
+
+    protected function tearDown(): void
+    {
+        $this->project->delete();
+    }
+
+    public function test_lists_files_in_order_with_forward_slashes(): void
+    {
+        $this->project->write('routes/web.php');
+        $this->project->write('app/Models/User.php');
+        $this->project->write('app/Menu.php');
+
+        $this->assertFinds(['app/Menu.php', 'app/Models/User.php', 'routes/web.php'], ['routes', 'app']);
+    }
+
+    public function test_lists_overlapping_paths_once(): void
+    {
+        $this->project->write('app/Filament/Page.php');
+
+        $this->assertFinds(['app/Filament/Page.php'], ['app', 'app/Filament', './app/', 'app\\Filament']);
+    }
+
+    public function test_accepts_a_single_file_and_the_project_root(): void
+    {
+        $this->project->write('routes/web.php');
+        $this->project->write('routes/api.php');
+
+        $this->assertFinds(['routes/web.php'], ['routes/web.php']);
+        $this->assertFinds(['routes/api.php', 'routes/web.php'], ['.']);
+    }
+
+    public function test_excludes_dependencies_and_root_storage(): void
+    {
+        $this->project->write('vendor/acme/a.php');
+        $this->project->write('storage/framework/views/a.php');
+        $this->project->write('node_modules/acme/a.php');
+        $this->project->write('packages/menu/node_modules/acme/a.php');
+        $this->project->write('packages/menu/vendor/autoload.php');
+        $this->project->write('packages/menu/vendor/acme/a.php');
+        $this->project->write('packages/menu/src/Menu.php');
+
+        $this->assertFinds(['packages/menu/src/Menu.php'], ['.']);
+    }
+
+    public function test_includes_published_views_and_nested_storage(): void
+    {
+        $this->project->write('resources/views/vendor/mail/a.blade.php');
+        $this->project->write('resources/views/storage/a.blade.php');
+
+        $this->assertFinds(
+            ['resources/views/storage/a.blade.php', 'resources/views/vendor/mail/a.blade.php'],
+            ['resources/views'],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unusablePaths(): iterable
+    {
+        yield 'missing' => ['Modules', 'does not exist'];
+        yield 'empty' => ['', 'is empty'];
+        yield 'inside an excluded directory' => ['vendor/acme', 'excluded directory'];
+        yield 'parent directory' => ['app/../../other', 'must be relative'];
+        yield 'absolute' => ['/etc', 'must be relative'];
+        yield 'absolute on Windows' => ['C:\\project\\app', 'must be relative'];
+    }
+
+    #[DataProvider('unusablePaths')]
+    public function test_warns_about_unusable_path_and_continues(string $path, string $reason): void
+    {
+        $this->project->write('app/Menu.php');
+        $this->project->write('vendor/acme/a.php');
+
+        $found = (new SourceFinder)->find($this->project->root, [$path, 'app']);
+
+        $this->assertSame(['app/Menu.php'], $found->files);
+        $this->assertCount(1, $found->warnings);
+        $this->assertStringContainsString($reason, $found->warnings[0]->message);
+    }
+
+    public function test_lists_a_file_named_like_an_excluded_directory(): void
+    {
+        $this->project->write('app/node_modules');
+
+        $this->assertFinds(['app/node_modules'], ['app']);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_warns_about_directory_that_cannot_be_listed(): void
+    {
+        $this->project->write('app/Models/User.php');
+        $this->project->write('app/Menu.php');
+
+        $found = $this->findWithMode('app/Models', 0o000);
+
+        $this->assertSame(['app/Menu.php'], $found->files);
+        $this->assertSame(['app/Models'], $this->warnedFiles($found));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_warns_about_entries_that_cannot_be_inspected(): void
+    {
+        $this->project->write('app/Models/User.php');
+        $this->project->write('app/Menu.php');
+
+        $found = $this->findWithMode('app', 0o444);
+
+        $this->assertSame([], $found->files);
+        $this->assertSame(['app/Menu.php', 'app/Models'], $this->warnedFiles($found));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_warns_about_named_pipe_instead_of_reading_it(): void
+    {
+        $this->project->write('app/Menu.php');
+        $this->assertTrue(posix_mkfifo($this->project->root.'/app/pipe.php', 0o600));
+
+        $found = (new SourceFinder)->find($this->project->root, ['app']);
+
+        $this->assertSame(['app/Menu.php'], $found->files);
+        $this->assertSame(['app/pipe.php'], $this->warnedFiles($found));
+    }
+
+    public function test_warns_about_linked_directory_without_following_it(): void
+    {
+        $this->project->write('app/Menu.php');
+        $this->project->link('app', 'app/loop');
+
+        $found = (new SourceFinder)->find($this->project->root, ['app', 'app/loop', 'app/loop/Menu.php']);
+
+        $this->assertSame(['app/Menu.php'], $found->files);
+        $this->assertSame(['app/loop'], $this->warnedFiles($found));
+    }
+
+    private function findWithMode(string $directory, int $mode): FoundSources
+    {
+        $path = $this->project->root.'/'.$directory;
+        chmod($path, $mode);
+
+        try {
+            return (new SourceFinder)->find($this->project->root, ['app']);
+        } finally {
+            chmod($path, 0o755);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function warnedFiles(FoundSources $found): array
+    {
+        return array_map(static fn (ScanWarning $warning): string => $warning->file, $found->warnings);
+    }
+
+    /**
+     * @param  list<string>  $expected
+     * @param  list<string>  $paths
+     */
+    private function assertFinds(array $expected, array $paths): void
+    {
+        $found = (new SourceFinder)->find($this->project->root, $paths);
+
+        $this->assertSame($expected, $found->files);
+        $this->assertSame([], $found->warnings);
+    }
+}
