@@ -1,12 +1,12 @@
 # Sprint cards: core phase
 
-25 December 2026 - 7 January 2027. Source: [design document](../design.md). S-101 is merged; every other card is **proposed**, waiting for the owner's approval.
+25 December 2026 - 7 January 2027. Source: [design document](../design.md). A **proposed** card waits for the owner's approval.
 
 | Card | Title | Depends on | Status |
 | --- | --- | --- | --- |
 | [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - | done, PR #1 |
-| [S-102](S-102-blade-extractors.md) | `BladeComponent` and `BladeDirective` extractors | S-101, S-103 (prefix list) | proposed |
-| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | proposed, next |
+| [S-102](S-102-blade-extractors.md) | `BladeComponent`, `BladeDirective` and `BladeString` extractors | S-101, S-103 (prefix list) | proposed |
+| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | approved, next |
 | [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101 | proposed |
 | [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101 | proposed |
 | [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | proposed |

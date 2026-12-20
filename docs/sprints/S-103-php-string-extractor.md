@@ -6,7 +6,7 @@
 
 - Prefix data for the first seven sets in `spec/`: Heroicons, Font Awesome, Lucide, Remix, Tabler, Phosphor, Bootstrap Icons. Each entry has the blade-icons prefix and the Iconify prefix, verified against the set packages.
 - A prefix provider that merges this data with prefixes passed in from the blade-icons config and the lock file.
-- `PhpString`: strings with a known prefix in `*.php`, such as `->icon('heroicon-o-home')`.
+- `PhpString`: strings with a known prefix in `*.php` except `*.blade.php`, such as `->icon('heroicon-o-home')`.
 - Dynamic forms such as `->icon(fn ...)` and `'heroicon-o-'.$name` are reported as dynamic.
 - Out of scope: mapping full names to Iconify names.
 
@@ -49,13 +49,15 @@ Unit tests: both quote styles, arrays, `match` arms, named arguments, constants,
 
 S-101.
 
-## Open questions
+## Decisions
 
-- Tokenizer (`PhpToken::tokenize`) or regular expressions? Proposal: tokenizer. It tells strings from comments, and all three methods are far below the 2 second target. The file check is added only if the real extractor needs it.
-- The corpus showed false matches from short prefixes. Which of the seven sets need a stricter rule? Proposal: none for now. The whole string must be an icon name and the set must be in use. The 47 different `fa*`, `ri` and `bi` names in the 30 projects all look like icons. `'bi-weekly'` in a project that uses Bootstrap Icons would still match; S-107 measures how often this happens.
-- Which calls count as dynamic? Proposal: `icon()` and every method ending in `Icon`, except getters (`get...Icon`). In the 30 projects, 45 such calls are `icon()` and 6 are `descriptionIcon`, `modalIcon` or `hintIcon`, which the fixed list in `research/scan.py` misses.
+Approved by the owner on 2026-12-20.
+
+- **Tokenizer** (`PhpToken::tokenize`), not regular expressions. It tells strings from comments, and all three methods are far below the 2 second target. The file check is added only if the real extractor needs it.
+- **No stricter rule for short prefixes for now.** The whole string must be an icon name and the set must be in use. The 47 different `fa*`, `ri` and `bi` names in the 30 projects all look like icons. `'bi-weekly'` in a project that uses Bootstrap Icons would still match; S-107 measures how often this happens.
+- **Dynamic calls:** `icon()` and every method ending in `Icon`, except getters (`get...Icon`). In the 30 projects, 45 such calls are `icon()` and 6 are `descriptionIcon`, `modalIcon` or `hintIcon`, which the fixed list in `research/scan.py` misses.
   - Dynamic: the argument contains a variable, a closure, a function or method call, or a concatenation.
   - Not dynamic: `null`, a plain string, an enum case, or a ternary or `match` whose results are all plain strings.
   - A closure is dynamic, and the icon names written inside it are also reported as exact.
   - A constant such as `self::ICON` is not dynamic if its value is a string in the same file; otherwise it is.
-- Font Awesome has two Iconify prefixes per style (`fa6-*` and `fa7-*`). Proposal: the prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.
+- **Font Awesome** has two Iconify prefixes per style (`fa6-*` and `fa7-*`). The prefix data lists both, newest first, and the mapping card in the commands phase decides which one a project gets.

@@ -137,7 +137,7 @@ Tarama tek bir düzenli ifadeyle değil, bağımsız çıkarıcılarla yapılır
 
 ```
 Kaynak dosyalar (Blade, PHP, config)
-  → Çıkarıcılar (6 yazım biçimi, dosya ve satır)
+  → Çıkarıcılar (7 yazım biçimi, dosya ve satır)
   → Ad çözümleyici (önek, enum, izin listesi)  --kesin adlar-->
   → Fark (kod ile icons.lock.json)
        ├─ sync:  eksik ikonlar → İndirici (Iconify, yalnızca sync'te) → Yazıcı (SVG, kilit, LICENSES.md)
@@ -150,7 +150,8 @@ Fark adımı iki yola ayrılır: `sync` eksikleri indirip yazar, `check` yalnız
 | --- | --- | --- |
 | `BladeComponent` | `<x-heroicon-o-home />`, `<x-icon name="lucide:house" />` | `*.blade.php` |
 | `BladeDirective` | `@svg('heroicon-o-home')`, `svg('...')` | `*.blade.php`, `*.php` |
-| `PhpString` | `'heroicon-o-home'` gibi bilinen önekli dizeler | `*.php` |
+| `BladeString` | `icon="heroicon-o-home"` gibi bilinen önekli dizeler ([ADR-0004](adr/0004-blade-string-extractor.md)) | `*.blade.php` |
+| `PhpString` | `'heroicon-o-home'` gibi bilinen önekli dizeler | `*.php` (Blade hariç) |
 | `FilamentEnum` | `Heroicon::OutlinedHome`, `Heroicon::Home` | `*.php` |
 | `Custom` | Config’te tanımlanan kalıp, örneğin `@icon('lock')` | Config’te belirtilen |
 | `Annotation` | `{{-- icons: lucide:sun lucide:moon --}}` veya `// icons: ...` | Tümü |
