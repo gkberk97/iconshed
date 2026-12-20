@@ -168,11 +168,13 @@ final class SourceFinderTest extends TestCase
             $this->project->link('app/Menu.php', 'app/Inside.php');
             $this->linkRelatively('Menu.php', 'app/Relative.php');
             $this->assertTrue(symlink($sibling.'/secret.php', $this->project->root.'/app/Outside.php'));
+            $this->linkRelatively('Inside.php', 'app/ChainInside.php');
+            $this->linkRelatively('Outside.php', 'app/ChainOutside.php');
 
             $found = (new SourceFinder)->find($this->project->root, ['app', 'app/Outside.php']);
 
-            $this->assertSame(['app/Inside.php', 'app/Menu.php', 'app/Relative.php'], $found->files);
-            $this->assertSame(['app/Outside.php'], $this->warnedFiles($found));
+            $this->assertSame(['app/ChainInside.php', 'app/Inside.php', 'app/Menu.php', 'app/Relative.php'], $found->files);
+            $this->assertSame(['app/ChainOutside.php', 'app/Outside.php'], $this->warnedFiles($found));
         } finally {
             unlink($sibling.'/secret.php');
             rmdir($sibling);

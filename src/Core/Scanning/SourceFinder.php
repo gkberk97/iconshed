@@ -9,6 +9,11 @@ namespace Iconshed\Core\Scanning;
  */
 final readonly class SourceFinder
 {
+    private const ABSOLUTE_PATH = '~^([/\\\\]|[A-Za-z]:)~';
+
+    /** As many links in a row as Linux follows. */
+    private const MAX_LINK_HOPS = 40;
+
     /**
      * @param  list<string>  $paths  Files or directories relative to the root.
      */
@@ -44,7 +49,7 @@ final readonly class SourceFinder
             return $this->warn($configuredPath, 'The configured path is empty; use "." for the project root.');
         }
 
-        if (preg_match('~^(/|[A-Za-z]:)~', $path) === 1 || in_array('..', $segments, true)) {
+        if (preg_match(self::ABSOLUTE_PATH, $path) === 1 || in_array('..', $segments, true)) {
             return $this->warn($configuredPath, 'The configured path must be relative and inside the project.');
         }
 
@@ -125,7 +130,20 @@ final readonly class SourceFinder
         // Trimmed, so that a project at the root of a drive does not end in two separators.
         $project = rtrim(realpath($root) ?: $root, '/\\').DIRECTORY_SEPARATOR;
 
-        return ! str_starts_with(realpath($root.'/'.$path) ?: '', $project);
+        return ! str_starts_with(realpath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
+    }
+
+    /**
+     * Windows resolves a link to its target as it was written, which can name the project in another form than
+     * the real path of the root, such as a short 8.3 name. The real path of the last target has the same form.
+     */
+    private function lastLinkTarget(string $link): string
+    {
+        for ($hops = 0; $hops < self::MAX_LINK_HOPS && is_link($link) && ($target = readlink($link)) !== false; $hops++) {
+            $link = preg_match(self::ABSOLUTE_PATH, $target) === 1 ? $target : dirname($link).'/'.$target;
+        }
+
+        return $link;
     }
 
     private function isExcluded(string $root, string $path): bool
