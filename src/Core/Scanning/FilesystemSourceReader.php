@@ -22,6 +22,12 @@ final readonly class FilesystemSourceReader implements SourceReader
 
         // If fstat fails on an open handle, the file counts as not regular: the safe side.
         $isFile = ((fstat($handle)['mode'] ?? 0) & self::FILE_TYPE_MASK) === self::REGULAR_FILE;
+        // Some network and FUSE file systems do not wait for a regular file without blocking either, and a
+        // read that stops early would look like a whole file.
+        if ($isFile) {
+            stream_set_blocking($handle, true);
+        }
+
         // One byte more shows a file that is too large.
         $contents = $isFile ? @stream_get_contents($handle, SourceFile::MAX_BYTES + 1) : false;
         fclose($handle);

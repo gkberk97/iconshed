@@ -13,7 +13,7 @@ final class KnownConstants
 {
     private const FILAMENT_ENUM = 'filament\support\icons\heroicon';
 
-    /** @var list<array{name: string, start: int, end: int, strings: array<string, bool>}>|null Classes by start of the body; "strings" tells which constants are plain strings. */
+    /** @var list<array{name: string, start: int, end: int, isInBlock: bool, strings: array<string, bool>}>|null Classes by start of the body; "strings" tells which constants are plain strings. */
     private ?array $classes = null;
 
     /** @var array<string, array<string, bool>>|null By class name, whether a constant is a plain string in every declaration of the class. */
@@ -100,17 +100,20 @@ final class KnownConstants
     }
 
     /**
-     * A class can be declared twice, once in each branch of a condition.
+     * A class can be declared twice, once in each branch of a condition. One declared only once inside
+     * a block, such as "if (! class_exists(...))", can come from another file instead.
      *
      * @return array<string, array<string, bool>>
      */
     private function findClassesByName(): array
     {
         $declarations = [];
+        $isOutsideBlocks = [];
         $strings = [];
 
         foreach ($this->classes ??= $this->findClasses() as $class) {
             $declarations[$class['name']] = ($declarations[$class['name']] ?? 0) + 1;
+            $isOutsideBlocks[$class['name']] = ($isOutsideBlocks[$class['name']] ?? false) || ! $class['isInBlock'];
 
             foreach (array_keys(array_filter($class['strings'])) as $constant) {
                 $strings[$class['name']][$constant] = ($strings[$class['name']][$constant] ?? 0) + 1;
@@ -118,7 +121,8 @@ final class KnownConstants
         }
 
         foreach ($strings as $name => $counts) {
-            $strings[$name] = array_map(static fn (int $count): bool => $count === $declarations[$name], $counts);
+            $isSure = $isOutsideBlocks[$name] || $declarations[$name] > 1;
+            $strings[$name] = array_map(static fn (int $count): bool => $isSure && $count === $declarations[$name], $counts);
         }
 
         return $strings;
@@ -172,11 +176,12 @@ final class KnownConstants
     }
 
     /**
-     * @return list<array{name: string, start: int, end: int, strings: array<string, bool>}>
+     * @return list<array{name: string, start: int, end: int, isInBlock: bool, strings: array<string, bool>}>
      */
     private function findClasses(): array
     {
         $classes = [];
+        $blocks = new Blocks($this->tokens);
         // A closing bracket ends the search too: a keyword in brackets cannot have its body outside them.
         $bodies = new TokenSearch($this->tokens, '{', ';', ')', ']', '}', T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT);
 
@@ -197,7 +202,7 @@ final class KnownConstants
                 // A body left open ends before the next bracket left open, so that bodies do not overlap.
                 $end = $this->tokens->closingOf($start) ?? $this->tokens->nextOpenAfter($start);
                 $name = $this->tokens->is($index + 1, T_STRING) ? strtolower($this->tokens->all[$index + 1]->text) : '';
-                $classes[] = ['name' => $name, 'start' => $start, 'end' => $end, 'strings' => $this->findStrings($start + 1, $end)];
+                $classes[] = ['name' => $name, 'start' => $start, 'end' => $end, 'isInBlock' => $blocks->contain($index), 'strings' => $this->findStrings($start + 1, $end)];
             }
         }
 

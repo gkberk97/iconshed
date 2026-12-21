@@ -157,6 +157,13 @@ final class PhpIconCallsTest extends TestCase
             'self::B',
         ];
         yield 'closures in brackets' => ["\$x = [f(function () use (\$a) {}), f(function () use (\$a) {})]; \$a->icon(A::B); class A { const B = 'x'; }", null];
+        yield 'class declared once inside a condition' => ["if (! class_exists('I')) { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
+        yield 'class declared inside a function' => ["function f() { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
+        yield 'class declared inside a condition and outside' => ["if (\$b) { class I { const F = 'x'; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class in a named namespace block' => ["namespace A { class I { const F = 'x'; } \$a->icon(I::F); }", null];
+        yield 'class in a qualified namespace block' => ["namespace A\\B { class I { const F = 'x'; } \$a->icon(I::F); }", null];
+        yield 'class declared after a closed block' => ["if (\$b) { f(); } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class in the global namespace block' => ["namespace { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
         yield 'self in an inner class' => ["class A { const B = 'x'; function c() { new class { const B = D; function e() { \$this->icon(self::B); } }; } }", 'self::B'];
         yield 'self of another class' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(self::B); } }", 'self::B'];
