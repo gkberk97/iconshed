@@ -100,8 +100,9 @@ final class KnownConstants
     }
 
     /**
-     * A class can be declared twice, once in each branch of a condition. One declared only once inside
-     * a block, such as "if (! class_exists(...))", can come from another file instead.
+     * A class declared only inside blocks, such as "if (! class_exists(...))", can come from another file
+     * instead, even when it is declared in two of them: both can be skipped. TODO(S-113): know both branches
+     * of one condition.
      *
      * @return array<string, array<string, bool>>
      */
@@ -113,8 +114,7 @@ final class KnownConstants
 
         foreach ($this->classes ??= $this->findClasses() as $class) {
             $declarations[$class['name']] = ($declarations[$class['name']] ?? 0) + 1;
-            // Read only for a class declared once.
-            $isOutsideBlocks[$class['name']] = ! $class['isInBlock'];
+            $isOutsideBlocks[$class['name']] = ($isOutsideBlocks[$class['name']] ?? false) || ! $class['isInBlock'];
 
             foreach (array_keys(array_filter($class['strings'])) as $constant) {
                 $strings[$class['name']][$constant] = ($strings[$class['name']][$constant] ?? 0) + 1;
@@ -122,8 +122,7 @@ final class KnownConstants
         }
 
         foreach ($strings as $name => $counts) {
-            $isSure = $isOutsideBlocks[$name] || $declarations[$name] > 1;
-            $strings[$name] = array_map(static fn (int $count): bool => $isSure && $count === $declarations[$name], $counts);
+            $strings[$name] = array_map(static fn (int $count): bool => $isOutsideBlocks[$name] && $count === $declarations[$name], $counts);
         }
 
         return $strings;

@@ -6,25 +6,24 @@ Found by the independent review of S-103 on 2026-12-21; both cases are older tha
 
 ## Scope
 
-Since S-103, a class declared only once and inside a block, such as `if (! class_exists('I')) { class I { ... } }`, is not known. Two shapes still are:
+Since S-103, a class declared only inside blocks, such as `if (! class_exists('I')) { class I { ... } }`, is not known, however many times it is declared there. The owner chose this on 2026-12-21 after CodeRabbit's review of S-103 showed that two separate guards, `if (! class_exists('I')) { class I { ... } } if (! class_exists('I')) { class I { ... } }`, can both be skipped. It costs one usage too many for a genuine `if (...) { class I { ... } } else { class I { ... } }`, where one branch always runs.
+
+Two things remain:
 
 - **A guard that leaves the file before the class.** In `if (class_exists('I')) { return; } class I { const F = 'bi-x'; } $a->icon(I::F);` the class stands outside any block, but when another file declared `I` first, this file stops at the `return` and `I::F` is the other file's value. The same holds without braces (`if (...) return;`) and for `exit` or `die`.
-- **Two or more declarations that may all not run.** Any two declarations count as the two branches of a condition and are known, but neither may run:
-  - inside one guarded block: `if (! class_exists('I')) { if ($v) { class I { ... } } else { class I { ... } } }`;
-  - in two separate guards: `if (! class_exists('I')) { class I { ... } } if (! class_exists('I')) { class I { ... } }`;
-  - one in a guard and one in a function: `if (! class_exists('I')) { class I { ... } } function boot() { class I { ... } }`.
-  Found by the independent review and the owner's code review of S-103 on 2026-12-21.
+- **Both branches of one condition.** The `if`/`else` above can be known again, but only when the two declarations are the branches of one `if`/`else` (or `if (...): else: endif;`) that itself stands outside any block. Two separate guards, a guarded block around both branches (`if (! class_exists('I')) { if ($v) { class I { ... } } else { class I { ... } } }`) and a declaration in a function stay not known.
 
 Proposal:
 
 - Treat a class as not known when a `return`, `exit` or `die` outside any function or class body comes before its declaration. `Blocks` needs to tell the bodies of functions, methods, closures and classes from the blocks of statements such as `if`.
-- Count two or more declarations as known only when one of them stands outside any block, or when they are the branches of one `if`/`else` (or `if (...): else: endif;`) that itself stands outside any block.
+- Know the constants of a class declared in both branches of one top-level `if`/`else`, as described above.
 
 Out of scope: classes from other files, which are never known.
 
 ## Acceptance criteria
 
-- The inputs above, with and without braces, and with `exit` and `die`, give a dynamic usage.
+- The guards that leave the file, with and without braces, and with `exit` and `die`, give a dynamic usage; so do the declarations that stay not known.
+- Both branches of one top-level `if`/`else` with string constants give no dynamic usage.
 - A `return` inside a function or method before the class does not change the result.
 - Results for the 22,888 PHP files and the 60 projects are reviewed before and after; any change is explained.
 - The work stays linear on the generated inputs of S-103.
