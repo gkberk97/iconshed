@@ -1,0 +1,51 @@
+# S-112: Text scan for files the tokenizer cannot read
+
+**Goal:** no file is left out of a scan because PHP's tokenizer cannot read it. The design allows no missed icon, and a skipped file can hide icons that are in use.
+
+Requested by the owner on 2026-12-21, while reviewing [S-103](S-103-php-string-extractor.md). Must be done before the commands phase, which adds `--prune`.
+
+## Scope
+
+S-103 skips two kinds of files with a warning, because `PhpToken::tokenize` can stop the whole run on them:
+
+- **Files above 512 KB.** Their tokens can fill the memory, which PHP cannot catch: a 1.4 MB data file went over a limit of 128 MB. The reader does not read past 512 KB; the limit also applies to the Blade files of S-102.
+- **Files with a syntax error above 8 KB.** The tokenizer takes time that grows with the square of the closing brackets that do not match: 3.3 s for 16 KB of unmatched `)`, and on 512 KB of `(}` over 15 minutes or a crash.
+
+Proposal: such a file is not skipped but scanned as text for quoted names with a known prefix, as the regular expression of the S-103 prototype did.
+
+- Names in comments count too. That reports more usages than there are, which is the safe side.
+- A text scan cannot see dynamic calls such as `->icon($x)`. The file therefore keeps a warning, and the commands phase must not prune while such a warning exists (sprint README, "Pruning after an incomplete scan").
+- The reader reads larger files up to a new upper limit, which the card sets from measurements.
+- Blade files above the limit get the same treatment, so this card follows S-102.
+
+Measured on 2026-12-21, i5-13400F, PHP 8.5.4, OPcache off, median of 5 runs, reading the matches one by one:
+
+| Input | Time | Peak memory |
+| --- | --- | --- |
+| 4 MB icon list, 200,000 names | 47 ms | 67 MB |
+| 4 MB of unmatched `)` | 0 ms | 13 MB |
+| 4 MB of `(}` | 0 ms | 13 MB |
+
+Collecting all matches at once with `preg_match_all` went over 128 MB on the 4 MB icon list, so the matches must be read one at a time. The memory then grows with the number of names found, which the new upper limit must take into account.
+
+Out of scope: the rule for `--prune` itself, which belongs to the commands phase.
+
+## Acceptance criteria
+
+- A PHP file above 512 KB and a file with a syntax error above 8 KB report their quoted icon names, each with a warning that says dynamic usages were not checked.
+- A file above the new upper limit still gets a warning and is not read.
+- Time and peak memory for the largest allowed file are measured and within the design's targets.
+- Results for files the tokenizer reads do not change.
+
+## Tests
+
+Extractor tests for a large file, a broken file above 8 KB and a file above the new upper limit, with names in strings and comments. Reader tests for the new upper limit.
+
+## Dependencies
+
+S-103, and S-102 for the Blade files.
+
+## Open questions
+
+- The new upper limit for reading a file.
+- Whether a Blade file above the limit is scanned by the same text scan or by a Blade-specific one.
