@@ -113,7 +113,8 @@ final class KnownConstants
 
         foreach ($this->classes ??= $this->findClasses() as $class) {
             $declarations[$class['name']] = ($declarations[$class['name']] ?? 0) + 1;
-            $isOutsideBlocks[$class['name']] = ($isOutsideBlocks[$class['name']] ?? false) || ! $class['isInBlock'];
+            // Read only for a class declared once.
+            $isOutsideBlocks[$class['name']] = ! $class['isInBlock'];
 
             foreach (array_keys(array_filter($class['strings'])) as $constant) {
                 $strings[$class['name']][$constant] = ($strings[$class['name']][$constant] ?? 0) + 1;

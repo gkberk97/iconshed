@@ -119,6 +119,28 @@ final class PhpIconCallsTest extends TestCase
         $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
     }
 
+    #[DataProvider('constantsOfBrokenFiles')]
+    public function test_knows_constants_of_a_broken_file_only_outside_blocks(string $code, ?string $expression): void
+    {
+        $result = (new PhpStringExtractor(new KnownPrefixes(['bi'])))->extract(new SourceFile('app/a.php', '<?php '.$code));
+
+        $this->assertCount(1, $result->warnings);
+        $this->assertSame($expression === null ? [] : [$expression], array_values(array_filter(array_map(
+            static fn (IconUsage $usage): ?string => $usage->expression,
+            $result->usages,
+        ), is_string(...))));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function constantsOfBrokenFiles(): iterable
+    {
+        yield 'block left open' => ["if (\$b) { class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword without its block' => ["endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'block after an end keyword without its block' => ["endif; if (\$b): class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+    }
+
     /**
      * @return iterable<string, array{string, string|null}>
      */
@@ -163,6 +185,14 @@ final class PhpIconCallsTest extends TestCase
         yield 'class in a named namespace block' => ["namespace A { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'class in a qualified namespace block' => ["namespace A\\B { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'class declared after a closed block' => ["if (\$b) { f(); } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class declared inside an if of the other syntax' => ["if (! class_exists('I')): class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'class declared inside an else of the other syntax' => ["if (\$b): f(); else: class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'class declared inside loops of the other syntax' => ["while (\$b): foreach (\$c as \$d): for (;;): class I { const F = 'x'; } endfor; endforeach; endwhile; \$a->icon(I::F);", 'I::F'];
+        yield 'class declared inside a switch of the other syntax' => ["switch (\$b): case 1: class I { const F = 'x'; } endswitch; \$a->icon(I::F);", 'I::F'];
+        yield 'class declared inside a declare of the other syntax' => ["declare(ticks=1): class I { const F = 'x'; } enddeclare; \$a->icon(I::F);", 'I::F'];
+        yield 'class declared after an if of the other syntax' => ["if (\$b): f(); endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class declared after a ternary in a condition' => ["if (\$b ? 1 : 2) { f(); } while (\$b) f(); class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class declared inside a function with a return type' => ["function f(): int { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
         yield 'class in the global namespace block' => ["namespace { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
         yield 'self in an inner class' => ["class A { const B = 'x'; function c() { new class { const B = D; function e() { \$this->icon(self::B); } }; } }", 'self::B'];
