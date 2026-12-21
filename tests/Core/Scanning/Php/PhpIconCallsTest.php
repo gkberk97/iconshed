@@ -6,8 +6,11 @@ namespace Iconshed\Tests\Core\Scanning\Php;
 
 use Iconshed\Core\Scanning\IconUsage;
 use Iconshed\Core\Scanning\KnownPrefixes;
+use Iconshed\Core\Scanning\Php\IconCalls;
 use Iconshed\Core\Scanning\Php\PhpStringExtractor;
+use Iconshed\Core\Scanning\Php\PhpTokens;
 use Iconshed\Core\Scanning\SourceFile;
+use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
@@ -43,9 +46,14 @@ final class PhpIconCallsTest extends TestCase
         yield 'ending in capitals' => ['$a->setICON($b);', '$b'];
         // PHP ignores the case of method names; a word such as "silicon" is reported too, so that no icon is missed.
         yield 'word ending in icon' => ['$a->silicon($b);', '$b'];
+        yield 'positional argument before a named one' => ["\$a->icon('x', size: \$s);", null];
         yield 'only the first argument' => ['$a->icon($b, $c);', '$b'];
         yield 'named argument' => ['$a->icon(size: $c, icon: $b);', '$b'];
         yield 'other named argument' => ['$a->icon(name: $b);', '$b'];
+        // Without an argument named "icon", any named one can be the icon.
+        yield 'named arguments without icon' => ["\$a->icon(color: 'red', name: \$b);", "color: 'red', name: \$b"];
+        yield 'named arguments without icon ending in a known ternary' => ["\$a->icon(name: \$b, size: \$d ? 'sm' : 'lg');", "name: \$b, size: \$d ? 'sm' : 'lg'"];
+        yield 'known named arguments without icon' => ["\$a->icon(color: 'red', name: 'x');", "color: 'red', name: 'x'"];
         yield 'spread' => ['$a->icon(...$b);', '...$b'];
         yield 'comment in the argument' => ['$a->icon( /* c */ $b /* d */ );', '$b'];
 
@@ -160,26 +168,66 @@ final class PhpIconCallsTest extends TestCase
         }
     }
 
-    #[DataProvider('constantsOfBrokenFiles')]
-    public function test_knows_constants_of_a_broken_file_only_outside_blocks(string $code, ?string $expression): void
+    /**
+     * The extractor reports every argument of a broken file as dynamic, but the blocks around a class stay sound
+     * on broken code, so that the rule can be relaxed safely.
+     */
+    #[DataProvider('constantsOfBrokenCode')]
+    public function test_knows_constants_of_broken_code_only_outside_blocks(string $code, bool $isKnown): void
+    {
+        $tokens = new PhpTokens(PhpToken::tokenize('<?php '.$code), '<?php '.$code);
+        $calls = new IconCalls($tokens, false);
+        $argument = null;
+
+        for ($index = 0; $argument === null && $index < $tokens->count; $index++) {
+            $argument = $calls->argumentAt($index);
+        }
+
+        $this->assertNotNull($argument);
+        $this->assertSame($isKnown, $argument[2] !== null);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function constantsOfBrokenCode(): iterable
+    {
+        yield 'block left open' => ["if (\$b) { class I { const F = 'x'; } \$a->icon(I::F);", false];
+        yield 'end keyword without its block' => ["f(); endif; class I { const F = 'x'; } \$a->icon(I::F);", true];
+        yield 'self in a class left open' => ["class A { const X = 'x'; function f() { \$a->icon(self::X);", false];
+        yield 'import cut short by the next one' => ['use Filament\\Support\\Icons\\Heroicon use A\\B; $a->icon(Heroicon::Home);', false];
+        yield 'block after an end keyword without its block' => ["f(); endif; if (\$b): class I { const F = 'x'; } endif; \$a->icon(I::F);", false];
+    }
+
+    #[DataProvider('brokenArguments')]
+    public function test_reports_a_broken_argument_as_dynamic(string $code, string $expression): void
     {
         $result = (new PhpStringExtractor(new KnownPrefixes(['bi'])))->extract(new SourceFile('app/a.php', '<?php '.$code));
 
         $this->assertCount(1, $result->warnings);
-        $this->assertSame($expression === null ? [] : [$expression], array_values(array_filter(array_map(
+        $this->assertSame([$expression], array_values(array_filter(array_map(
             static fn (IconUsage $usage): ?string => $usage->expression,
             $result->usages,
         ), is_string(...))));
     }
 
     /**
-     * @return iterable<string, array{string, string|null}>
+     * @return iterable<string, array{string, string}>
      */
-    public static function constantsOfBrokenFiles(): iterable
+    public static function brokenArguments(): iterable
     {
-        yield 'block left open' => ["if (\$b) { class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword without its block' => ["endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'block after an end keyword without its block' => ["endif; if (\$b): class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        // A file with a syntax error can cut an argument short or mix it with other code in more ways than can be
+        // told apart, so none of its arguments is known.
+        yield 'ternary' => ["\$a->icon(\$b ? 'x' : 'y'); \$c = ;", "\$b ? 'x' : 'y'"];
+        yield 'constant of a class' => ["class I { const F = 'x'; } \$a->icon(I::F); \$c = ;", 'I::F'];
+        yield 'bracket left open' => ["\$a->icon(\$c[\$b ? 'x' : 'y');", "\$c[\$b ? 'x' : 'y'"];
+        yield 'statement ended in the argument' => ["\$a->icon(\$c; return \$b ? 'x' : 'y');", "\$c; return \$b ? 'x' : 'y'"];
+        yield 'statement ended in brackets in the argument' => ["\$a->icon((\$c; \$b ? 'x' : 'y'));", "(\$c; \$b ? 'x' : 'y')"];
+        yield 'closing bracket never opened in the argument' => ["\$a->icon(\$c ] ? 'x' : 'y');", "\$c ] ? 'x' : 'y'"];
+        yield 'statement ended in a match in the argument' => ["\$a->icon(match (\$b) { 1 => \$c; \$d ? 'x' : 'y' });", "match (\$b) { 1 => \$c; \$d ? 'x' : 'y' }"];
+        yield 'closing bracket after the argument' => ["\$a->icon(f \$b ? 'x' : 'y'));", "f \$b ? 'x' : 'y'"];
+        yield 'missing operator in the argument' => ["\$a->icon(\$c \$b ? 'x' : 'y');", "\$c \$b ? 'x' : 'y'"];
+        yield 'statement ended by a closing tag in the argument' => ["\$a->icon(\$c ?><?php \$b ? 'x' : 'y');", "\$c ?><?php \$b ? 'x' : 'y'"];
     }
 
     /**
@@ -213,7 +261,9 @@ final class PhpIconCallsTest extends TestCase
         yield 'method named like a declaration keyword' => ["abstract class A { const Z = 'y'; abstract function trait(); function c() { \$this->icon(self::Z); } }", null];
         yield 'method with a body named like a declaration keyword' => ["class A { const B = 'x'; function interface() { return \$this->icon(self::B); } }", null];
         yield 'method returning a reference named like a declaration keyword' => ["class A { const B = 'x'; function &trait() { return \$this->icon(self::B); } }", null];
-        yield 'class declared in two branches' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = 'y'; } } \$a->icon(A::B);", null];
+        // Two declarations in blocks can both be skipped, as two "if (! class_exists(...))" are; S-113 tells them apart.
+        yield 'class declared in two branches' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = 'y'; } } \$a->icon(A::B);", 'A::B'];
+        yield 'class declared in two guarded blocks' => ["if (! class_exists('I')) { class I { const F = 'x'; } } if (! class_exists('I')) { class I { const F = 'y'; } } \$a->icon(I::F);", 'I::F'];
         yield 'class declared in two branches with another value' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
         yield 'inner class in the header of another' => [
             "new class(new class { const B = 'x'; function f() { \$this->icon(self::B); } }) { const B = D; function g() { \$this->icon(self::B); } };",
@@ -222,6 +272,8 @@ final class PhpIconCallsTest extends TestCase
         yield 'closures in brackets' => ["\$x = [f(function () use (\$a) {}), f(function () use (\$a) {})]; \$a->icon(A::B); class A { const B = 'x'; }", null];
         yield 'class declared once inside a condition' => ["if (! class_exists('I')) { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
         yield 'class declared inside a function' => ["function f() { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
+        yield 'class declared outside and in a block with another value' => ["class A { const B = 'x'; } if (\$b) { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
+        yield 'class declared outside before a block' => ["class A { const B = 'x'; } if (\$b) { class A { const B = 'y'; } } \$a->icon(A::B);", null];
         yield 'class declared inside a condition and outside' => ["if (\$b) { class I { const F = 'x'; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'class in a named namespace block' => ["namespace A { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'class in a qualified namespace block' => ["namespace A\\B { class I { const F = 'x'; } \$a->icon(I::F); }", null];

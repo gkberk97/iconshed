@@ -70,6 +70,8 @@ final class PhpStringExtractorTest extends TestCase
         yield 'escapes that give no name' => ['$a = ["bi-\u{e9}", "bi-\n", "bi-\\x", "bi-\$x", "bi-\q"];', []];
         yield 'empty heredoc' => ["\$a = <<<X\nX; \$b = 'bi-x';", ['2 exact bi-x']];
         yield 'windows line endings' => ["\r\n\r\n\$a = 'bi-x';", ['3 exact bi-x']];
+        yield 'line less indented than the end of a heredoc' => ["\$a = <<<X\nbi-x\n  X; \$b = ;", ['1 exact bi-x']];
+        yield 'heredoc with a long indentation' => ["\$a = <<<X\n".str_repeat(' ', 40000)."bi-x\n".str_repeat(' ', 40000).'X;', ['1 exact bi-x']];
         yield 'old mac line endings in a heredoc' => ["\$a = <<<X\r  bi-x\r  X; \$b = <<<'X'\rbi-y\rX;", ['1 exact bi-x', '3 exact bi-y']];
         yield 'invalid utf-8 elsewhere' => ["\$a = \"\xF0\"; \$b = 'bi-x';", ['1 exact bi-x']];
 
@@ -102,6 +104,9 @@ final class PhpStringExtractorTest extends TestCase
         yield 'several fragments in a concatenation' => ["\$a = 'bi-'.\$b.'bi-'.\$c; \$d = 'bi-';", ["1 dynamic 'bi-'.\$b.'bi-'.\$c", "1 dynamic 'bi-'"]];
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];
         yield 'format' => ["sprintf('heroicon-%s-home', \$a);", ["1 dynamic 'heroicon-%s-home'"]];
+        yield 'conversion finished by a concatenation' => ["sprintf('bi-%'.\$a, \$b);", ["1 dynamic 'bi-%'.\$a"]];
+        yield 'conversion finished by an interpolation' => ['$a = "bi-%{$b}";', ['1 dynamic "bi-%{$b}"']];
+        yield 'format with a precision' => ["sprintf('heroicon-%.1s-home', \$a);", ["1 dynamic 'heroicon-%.1s-home'"]];
         yield 'interpolation' => ['$a = "heroicon-o-$name";', ['1 dynamic "heroicon-o-$name"']];
         yield 'interpolation after a full name' => ['$a = "bi-arrow{$b->c(1)}";', ['1 dynamic "bi-arrow{$b->c(1)}"']];
         yield 'interpolation in a binary string' => ['$a = b"bi-$b";', ['1 dynamic b"bi-$b"']];

@@ -54,7 +54,7 @@ final readonly class PhpStringExtractor implements Extractor
         $error = $this->findSyntaxError($file->contents);
 
         if ($error === null) {
-            return new ExtractionResult($this->findUsages($file), []);
+            return new ExtractionResult($this->findUsages($file, false), []);
         }
 
         if (strlen($file->contents) > self::MAX_BROKEN_BYTES) {
@@ -65,7 +65,7 @@ final readonly class PhpStringExtractor implements Extractor
             )]);
         }
 
-        return new ExtractionResult($this->findUsages($file), [new ScanWarning(
+        return new ExtractionResult($this->findUsages($file, true), [new ScanWarning(
             $file->path,
             "The file has a syntax error; it was scanned, but check its icons. {$error->getMessage()}",
             $error->getLine(),
@@ -93,11 +93,11 @@ final readonly class PhpStringExtractor implements Extractor
     /**
      * @return list<IconUsage>
      */
-    private function findUsages(SourceFile $file): array
+    private function findUsages(SourceFile $file, bool $isBroken): array
     {
         // Silenced for the same reason as the syntax check: compile warnings would be printed.
         $tokens = new PhpTokens(@PhpToken::tokenize($file->contents), $file->contents);
-        $calls = new IconCalls($tokens);
+        $calls = new IconCalls($tokens, $isBroken);
         $usages = [];
         $reported = [];
         $known = new ExpressionParts($tokens, 0, 0);
@@ -258,6 +258,19 @@ final readonly class PhpStringExtractor implements Extractor
         $marker = $closing === null ? '' : $tokens->all[$closing]->text;
         $indentation = substr($marker, 0, strspn($marker, " \t"));
 
-        return $indentation === '' ? $text : (string) preg_replace('/^'.preg_quote($indentation, '/').'/m', '', $text);
+        if ($indentation === '') {
+            return $text;
+        }
+
+        // String operations, not a pattern built from the indentation: PCRE refuses one that long.
+        $lines = explode("\n", $text);
+
+        foreach ($lines as $number => $line) {
+            if (str_starts_with($line, $indentation)) {
+                $lines[$number] = substr($line, strlen($indentation));
+            }
+        }
+
+        return implode("\n", $lines);
     }
 }

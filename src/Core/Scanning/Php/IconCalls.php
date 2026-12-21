@@ -11,7 +11,11 @@ final readonly class IconCalls
 {
     private KnownResults $knownResults;
 
-    public function __construct(private PhpTokens $tokens)
+    /**
+     * @param  bool  $isBroken  Whether the file has a syntax error. Its arguments can be cut short or mixed with other
+     *                          code in more ways than can be told apart, so none of them is known.
+     */
+    public function __construct(private PhpTokens $tokens, private bool $isBroken)
     {
         $this->knownResults = new KnownResults($tokens, new KnownConstants($tokens));
     }
@@ -27,8 +31,10 @@ final readonly class IconCalls
 
         return match (true) {
             $argument === null => null,
-            // The argument of a call left open can be cut short, so its results are not known.
-            $this->tokens->closingOf($index + 1) === null => [...$argument, null],
+            $this->isBroken => [...$argument, null],
+            // A list of several named arguments, none named "icon", where any of them can be the icon. It is not
+            // judged as one value: a ternary at its end would take the others into its condition.
+            $this->tokens->find($argument[0], $argument[1], ',') !== null => [...$argument, null],
             default => [...$argument, $this->knownResults->resultsOf(...$argument)],
         };
     }
@@ -57,7 +63,8 @@ final readonly class IconCalls
     }
 
     /**
-     * @return array{int, int}|null The argument named "icon", or else the first one.
+     * @return array{int, int}|null The argument named "icon", or else the first one, or all of them when it is
+     *                              named and others follow: a method can then take the icon under any name.
      */
     private function iconArgument(int $opening): ?array
     {
@@ -65,8 +72,10 @@ final readonly class IconCalls
         // or before the next bracket left open.
         $closing = $this->tokens->closingOf($opening) ?? $this->tokens->endOfOpen($opening);
         $icon = null;
+        $isFirstNamed = false;
+        $arguments = $this->tokens->splitAtCommas($opening + 1, $closing);
 
-        foreach ($this->tokens->splitAtCommas($opening + 1, $closing) as [$start, $end]) {
+        foreach ($arguments as [$start, $end]) {
             $isNamed = $start + 2 < $end && $this->tokens->is($start + 1, ':') && ! $this->tokens->is($start, '?');
             $value = [$isNamed ? $start + 2 : $start, $end];
 
@@ -74,11 +83,13 @@ final readonly class IconCalls
                 return $value;
             }
 
+            $isFirstNamed = $icon === null ? $isNamed : $isFirstNamed;
             $icon ??= $value;
         }
 
-        // "->icon(...)" creates a closure, which is called later with icons this file does not show: it is
-        // reported as the dynamic usage "...".
-        return $icon;
+        // Several arguments, the first named but none "icon": any of them can be the icon. "->icon(...)" creates
+        // a closure, which is called later with icons this file does not show: it is reported as the dynamic
+        // usage "...".
+        return $isFirstNamed && count($arguments) > 1 ? [$opening + 1, $closing] : $icon;
     }
 }
