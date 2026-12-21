@@ -33,6 +33,7 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 ## Acceptance criteria
 
 - A PHP file above 512 KB and a file with a syntax error above 8 KB report their quoted icon names, each with a warning that says dynamic usages were not checked.
+- A Blade file above 512 KB also reports the unquoted names of S-102, such as `<x-heroicon-o-home />`, and a file with Filament enum cases (S-104) reports them, so that the names the design requires are not lost with the file. Added after CodeRabbit's review of S-103 on 2026-12-21.
 - A file above the new upper limit still gets a warning and is not read.
 - Time and peak memory for the largest allowed file are measured and within the design's targets.
 - Results for files the tokenizer reads do not change.
