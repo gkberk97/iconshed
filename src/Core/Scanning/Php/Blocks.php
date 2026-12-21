@@ -19,7 +19,7 @@ final class Blocks
     private const BEFORE_A_NAME = [T_DOUBLE_COLON, T_FUNCTION, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG];
 
     /** An end keyword is a statement only after one of these; elsewhere, as in "const ENDIF" or "foo as endif", a name. */
-    private const BEFORE_A_STATEMENT = [';', '}', ':', T_INLINE_HTML];
+    private const BEFORE_A_STATEMENT = [';', '}', ':', T_CLOSE_TAG, T_INLINE_HTML];
 
     /** @var list<int> The end of each block in braces open at the last index asked, innermost last. */
     private array $open = [];
