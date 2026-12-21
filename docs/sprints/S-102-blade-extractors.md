@@ -2,6 +2,15 @@
 
 **Goal:** find icons written as Blade components, `@svg`, `svg()` and other strings in Blade files.
 
+## First task: a PHP 8.5 job in CI
+
+Assigned by the owner on 2026-12-21, before the extractor work. Four tests of S-103 run only on PHP 8.5 and are skipped by the whole CI matrix (PHP 8.2-8.4): the pipe `|>` cases, the pipe search in `KnownResults`, and a closure as the value of a class constant. A regression there would pass CI unnoticed.
+
+- Add one job to `.github/workflows/tests.yml`: Ubuntu, PHP 8.5, Laravel 13, `prefer-stable`. Not the whole matrix on 8.5.
+- Change the CI matrix line in `AGENTS.md` to say so.
+- Before relying on it, check in the `shivammathur/setup-php` docs that the pinned version installs PHP 8.5, and check whether the `CI passed` check lists jobs by name, so that the new job counts.
+- Acceptance: the job runs and the four tests are not skipped in it. Locally, PHP 8.5.4 with Laravel 13.48, Testbench 11.5 and PHPUnit 13.4 passes all tests (2026-12-21).
+
 ## Scope
 
 - `BladeComponent`: `<x-heroicon-o-home />`, `<x-icon name="lucide:house" />` in `*.blade.php`.
