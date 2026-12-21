@@ -248,6 +248,8 @@ final class PhpIconCallsTest extends TestCase
         yield 'end keyword after an empty else' => ["if (\$b): f(); else: endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
         // A closing tag takes the line end after it, so no text stands between it and the next tag.
         yield 'end keyword right after a closing tag' => ["if (\$b): ?>\n<?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'end keyword after a short echo tag' => ["if (\$b): ?><?= 1 ?><?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'end keyword as a trait alias after a closing tag' => ["if (! class_exists('I')): class H { use T { a as b ?><?php endif as c ?><?php } } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
         yield 'end keyword after inline text' => ["if (\$b): ?> x <?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'opening keyword as a method declared by reference' => ["class H { function &if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'end keyword before a closing tag' => ["if (\$b): f(); endif ?> <?php class I { const F = 'x'; } \$a->icon(I::F);", null];
