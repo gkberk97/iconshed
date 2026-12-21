@@ -10,36 +10,40 @@ Since S-103, `SourceFinder` skips a symbolic link to a file outside the project 
 
 Proposal: a second check in `FilesystemSourceReader`, bound to the opened handle and run before the contents are read (`stream_get_contents`). A check of a path alone is not enough: the path can change between any two calls. CodeRabbit showed on 2026-12-21 (PHP 8.4) that `realpath`, then `stat` of the resolved path, accepts an outside handle when the links are changed between the open, the `realpath` and the `stat`.
 
-- After the open, the existing `fstat` check for a regular file runs first. Then take the device and inode of the handle from the same `fstat`. A device and inode of 0, as some network and FUSE file systems give, means the handle cannot be identified; it is handled as in the Windows question below, not by skipping every file.
+- After the open, the existing `fstat` check for a regular file runs first. Then take the device and inode of the handle from the same `fstat`. An inode of 0, whatever the device, as some network and FUSE file systems give, means the handle cannot be identified, since any two files would compare equal; it is handled as in the Windows question below, not by skipping every file.
 - Call `clearstatcache(true)`, without a path, before each `realpath` and `lstat` of the check. PHP keeps resolved paths in its realpath cache (120 seconds by default) and does not notice when another process changes a link. The independent review showed on 2026-12-21 that without the clear, the check passes on a stale path after `app/` is swapped for a link to outside, and reads the outside file. Clearing only the file's own entry is not enough: the stale entry of its directory still answers.
-- Resolve the path with `realpath` to R, and require R to be inside the project, with the same rule as `SourceFinder`. The project root is resolved again in each check, after the clear, as `SourceFinder` does, so that a root reached through a link that is repointed during the scan, such as a deploy's `current` link, is not taken for outside.
+- Resolve the path with `realpath` to R, and require R to be inside the project, with the same rule as `SourceFinder`. The project root is resolved in each check, as `SourceFinder` does, and here after the clear, so that a root reached through a link that is repointed during the scan, such as a deploy's `current` link, is not taken for outside.
 - Take R with `lstat`, which does not follow a link in its last part. Require a regular file, not a link, with the same device and inode as the handle.
-- Require `realpath(R) === R`, so that R is still a path without links after the comparison.
-- If R is inside and a regular file but its inode differs, or `realpath` or `lstat` fails because the file is gone, the file was most likely saved, renamed, deleted or checked out during the scan. Open it once more and check again. If it still fails, skip the file with its own warning, such as "The file changed during the scan and was skipped. Run the scan again.", never the warning for a link to outside.
-- If R is outside, or a link, skip the file with the warning that `SourceFinder` gives for a link to outside. If R is inside but neither a regular file nor a link, skip it with the existing warning for a file that is not regular.
-- What remains: an attacker who swaps a directory above the file for a link, and back, at the right moments between the calls of the check. Weigh one way to close it before building: `chdir` into the file's directory, require `getcwd()` inside the project, then `lstat` the base name relative to it and compare it with the handle. The independent review found that `getcwd()` still names the real directory after the parent is swapped. Only `lstat` is relative to the working directory in PHP: a relative `fopen` is expanded to an absolute path and walked from the root again, so the open can still mismatch and needs the retry above. It changes process-wide state, which must be restored, and works differently in thread-safe builds; Windows is untested. The owner decides between this and accepting the remaining window.
+- Require `realpath(R) === R`, so that R is still a path without links after the comparison. If the second `realpath` gives a path outside the project, it counts as outside, below; any other difference counts as a change, below.
+- A change: R is inside and a regular file but its device or inode differs, or `realpath` or `lstat` fails for any reason. The file was most likely saved, renamed, deleted or checked out during the scan; a failure cannot tell these apart from a lost permission or a link loop, but nothing is read in any of them. This takes precedence over the rule of `SourceFinder` that a link which cannot be resolved counts as outside. Open the file once more and check again; if the open fails, give the existing "could not be read" warning. If the check still fails, skip the file with its own warning, such as "The file changed during the scan and was skipped. Run the scan again.", never the warning for a link to outside.
+- Outside: R, or the second `realpath`, lies outside the project, or R is a link. Skip the file with the warning that `SourceFinder` gives for a link to outside.
+- If R is inside but neither a regular file nor a link, it too changed during the scan, since the handle is regular. Skip it without a retry, with the existing warning for a file that is not regular.
+- What remains: an attacker who swaps a directory above the file for a link, and back, at the right moments between the calls of the check. Weigh one way to close it before building: `chdir` into the file's directory, require `getcwd()` inside the project, then `lstat` the base name relative to it and compare it with the handle. The independent review found that `getcwd()` still names the real directory after the parent is swapped. `lstat` and the other stat functions are relative to the working directory in PHP, but a relative `fopen` is expanded to an absolute path from `getcwd()` and walked from the root again. After a swap it therefore still opens the file in the real directory; a mismatch is caught by the comparison and handled by the retry above. It changes process-wide state, which must be restored, and works differently in thread-safe builds; Windows is untested. The owner decides between this and accepting the remaining window.
 
 Out of scope: hard links, which cannot be told from ordinary files; linked directories, which S-101 handles.
 
 ## Acceptance criteria
 
 - A file replaced by a link to outside after it was found is skipped with a warning and its contents appear nowhere in the result.
-- A file saved by an editor or changed by `git checkout` during the scan is read, or skipped with the "changed during the scan" warning; never with the warning for a link to outside.
+- A file saved by an editor, renamed, deleted or changed by `git checkout` during the scan is read, or skipped with the "changed during the scan" warning; never with the warning for a link to outside.
 - Files and links inside the project read as before; results for the 22,888 PHP files and the 60 projects do not change.
 - The scan of 1,000 files stays within the measured time of S-103 (5 runs, median), measured with the cache clears in place.
 
 ## Tests
 
-Reader tests that change links between the steps of the check, through a seam that runs a step of the test between them. They cover at least:
+Reader tests that change links between the steps of the check, through a seam that runs a step of the test between them. Every change a test makes between steps is made by another process, for example through `exec`: PHP's own `unlink`, `rename` and `rmdir` clear the realpath cache and would hide a missing clear. These tests are skipped where links cannot be made or the commands they run are missing, as on Windows. They cover at least:
 
 - a file replaced by a link to outside after it was found;
 - the sequence CodeRabbit reported: open while the path links outside, then link it inside before `realpath`, then link the resolved file outside before the next step;
-- a parent directory swapped for a link to outside after another file of it was resolved, so that the realpath cache holds the old path. The swap must be made by another process, for example through `exec`: PHP's own `unlink`, `rename` and `rmdir` clear the cache and would hide the bug;
+- a parent directory swapped for a link to outside after another file of it was resolved, so that the realpath cache holds the old path;
 - a parent directory that links outside at the open, is the real directory before `realpath`, and links outside again before `lstat`; only the `realpath(R) === R` step catches it;
-- a file whose inode changes between the open and the check, as an atomic save does, and a file deleted after the open;
+- an atomic save between the open and the check, which gives the new contents with no warning after the retry; and a file deleted after the open, or changed again during the retry, which gives the "changed during the scan" warning;
+- a project root reached through a link that is repointed during the scan, whose files are still read;
+- a path that is inside but neither a regular file nor a link at the check, which gives the warning for a file that is not regular;
+- a handle whose inode is 0, through the seam, which follows the answer to the open question below;
 - files that are still read, with their contents and no warning: a plain file, a link to a file in `vendor/`, a chain of links, and a project root reached through a linked directory, as `/tmp` is on macOS.
 
-Each test expects the right contents or the right warning, and no outside content in the result. They need symbolic links, so they are skipped where links cannot be made.
+Each test expects the right contents or the right warning, and no outside content in the result.
 
 ## Dependencies
 
