@@ -24,6 +24,9 @@ final readonly class PhpTokens
     /** @var array<int, int> Index of the closing bracket or quote by index of the opening one. */
     private array $closings;
 
+    /** @var array<int, int> The next bracket or quote left open, or the count, by index of one left open. */
+    private array $nextOpen;
+
     /**
      * @param  array<PhpToken>  $tokens
      */
@@ -31,7 +34,8 @@ final readonly class PhpTokens
     {
         $this->all = array_values(array_filter($tokens, static fn (PhpToken $token): bool => ! $token->isIgnorable()));
         $this->count = count($this->all);
-        $this->closings = $this->matchPairs();
+        [$this->closings, $open] = $this->matchPairs();
+        $this->nextOpen = array_combine($open, array_slice([...$open, $this->count], 1));
     }
 
     public function is(int $index, int|string ...$kinds): bool
@@ -50,6 +54,27 @@ final readonly class PhpTokens
     public function closingOf(int $index): ?int
     {
         return $this->closings[$index] ?? null;
+    }
+
+    /**
+     * Where the content of a bracket or quote that a file with a syntax error leaves open ends: at the end of
+     * the statement, or before the next one left open that does not start the content, as "[" in "->icon([$a".
+     * A content then reaches over at most one other, so reading them all stays linear.
+     */
+    public function endOfOpen(int $opening): int
+    {
+        $next = $this->nextOpenAfter($opening);
+        $next = $next === $opening + 1 ? $this->nextOpenAfter($next) : $next;
+
+        return $this->find($opening + 1, $next, ';') ?? $next;
+    }
+
+    /**
+     * The next bracket or quote left open after the given one, or the count.
+     */
+    public function nextOpenAfter(int $index): int
+    {
+        return $this->nextOpen[$index] ?? $this->count;
     }
 
     /**
@@ -113,7 +138,7 @@ final readonly class PhpTokens
     }
 
     /**
-     * @return array<int, int>
+     * @return array{array<int, int>, list<int>} The closing by index of the opening, and the openings left open.
      */
     private function matchPairs(): array
     {
@@ -127,6 +152,7 @@ final readonly class PhpTokens
         $closings = [];
         $open = [];
         $openCounts = [];
+        $leftOpen = [];
 
         foreach ($this->all as $index => $token) {
             $isQuote = $token->id === ord('"');
@@ -136,12 +162,15 @@ final readonly class PhpTokens
             if (in_array($token->id, $starts, true) || ($isQuote && ! $this->is(end($open) === false ? -1 : end($open), '"'))) {
                 $open[] = $index;
                 $openCounts[$token->id] = ($openCounts[$token->id] ?? 0) + 1;
-            } elseif ($closes !== null && ($opening = $this->takeOpening($open, $openCounts, $closes)) !== null) {
+            } elseif ($closes !== null && ($opening = $this->takeOpening($open, $openCounts, $closes, $leftOpen)) !== null) {
                 $closings[$opening] = $index;
             }
         }
 
-        return $closings;
+        $leftOpen = [...$leftOpen, ...$open];
+        sort($leftOpen);
+
+        return [$closings, $leftOpen];
     }
 
     /**
@@ -151,17 +180,23 @@ final readonly class PhpTokens
      * @param  list<int>  $open
      * @param  array<int, int>  $openCounts
      * @param  list<int>  $kinds
+     * @param  list<int>  $leftOpen  The skipped brackets are added to it.
      */
-    private function takeOpening(array &$open, array &$openCounts, array $kinds): ?int
+    private function takeOpening(array &$open, array &$openCounts, array $kinds, array &$leftOpen): ?int
     {
         if (array_sum(array_intersect_key($openCounts, array_flip($kinds))) === 0) {
             return null;
         }
 
-        do {
-            $opening = (int) array_pop($open);
+        $opening = (int) array_pop($open);
+
+        while (! $this->is($opening, ...$kinds)) {
             $openCounts[$this->all[$opening]->id]--;
-        } while (! $this->is($opening, ...$kinds));
+            $leftOpen[] = $opening;
+            $opening = (int) array_pop($open);
+        }
+
+        $openCounts[$this->all[$opening]->id]--;
 
         return $opening;
     }

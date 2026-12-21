@@ -107,6 +107,7 @@ final class SourceFinderTest extends TestCase
         $this->project->write('storage');
 
         $this->assertFinds(['app/node_modules', 'storage'], ['.']);
+        $this->assertFinds(['storage'], ['storage']);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]

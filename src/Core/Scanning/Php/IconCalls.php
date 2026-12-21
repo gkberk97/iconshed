@@ -25,7 +25,12 @@ final readonly class IconCalls
     {
         $argument = $this->isIconMethod($index) ? $this->iconArgument($index + 1) : null;
 
-        return $argument === null ? null : [...$argument, $this->knownResults->resultsOf(...$argument)];
+        return match (true) {
+            $argument === null => null,
+            // The argument of a call left open can be cut short, so its results are not known.
+            $this->tokens->closingOf($index + 1) === null => [...$argument, null],
+            default => [...$argument, $this->knownResults->resultsOf(...$argument)],
+        };
     }
 
     private function isIconMethod(int $index): bool
@@ -42,10 +47,9 @@ final readonly class IconCalls
      */
     private function iconArgument(int $opening): ?array
     {
-        // Without a closing bracket the file is broken; the arguments then end with the statement.
-        $closing = $this->tokens->closingOf($opening)
-            ?? $this->tokens->find($opening + 1, $this->tokens->count, ';')
-            ?? $this->tokens->count;
+        // Without a closing bracket the file is broken; the arguments then end with the statement,
+        // or before the next bracket left open.
+        $closing = $this->tokens->closingOf($opening) ?? $this->tokens->endOfOpen($opening);
         $icon = null;
 
         foreach ($this->tokens->splitAtCommas($opening + 1, $closing) as [$start, $end]) {

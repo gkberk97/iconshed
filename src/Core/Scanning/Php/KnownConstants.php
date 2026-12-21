@@ -13,8 +13,14 @@ final class KnownConstants
 {
     private const FILAMENT_ENUM = 'filament\support\icons\heroicon';
 
-    /** @var list<array{name: string, start: int, end: int, strings: array<string, bool>}>|null Classes by position; "strings" tells which constants are plain strings. */
+    /** @var list<array{name: string, start: int, end: int, strings: array<string, bool>}>|null Classes by start of the body; "strings" tells which constants are plain strings. */
     private ?array $classes = null;
+
+    /** @var array<string, array<string, bool>>|null By class name, whether a constant is a plain string in every declaration of the class. */
+    private ?array $classesByName = null;
+
+    /** @var array<int, int|null>|null Position in the classes of the class around each "self", by its index. */
+    private ?array $selfClasses = null;
 
     /** @var array<string, string>|null Full class name by alias, in lower case. */
     private ?array $imports = null;
@@ -83,30 +89,71 @@ final class KnownConstants
 
     private function isStringInSelf(int $index, string $constant): bool
     {
-        $isString = false;
+        $class = ($this->selfClasses ??= $this->findSelfClasses())[$index] ?? null;
 
-        // An inner class comes after the one around it, so the last match is "self".
-        foreach ($this->classes ??= $this->findClasses() as $class) {
-            if ($class['start'] <= $index && $index < $class['end']) {
-                $isString = $class['strings'][$constant] ?? false;
-            }
-        }
-
-        return $isString;
+        return $class !== null && ($this->classes[$class]['strings'][$constant] ?? false);
     }
 
     private function isStringInClass(string $name, string $constant): bool
     {
-        $found = [];
+        return ($this->classesByName ??= $this->findClassesByName())[$name][$constant] ?? false;
+    }
 
-        // A class can be declared twice, once in each branch of a condition.
+    /**
+     * A class can be declared twice, once in each branch of a condition.
+     *
+     * @return array<string, array<string, bool>>
+     */
+    private function findClassesByName(): array
+    {
+        $declarations = [];
+        $strings = [];
+
         foreach ($this->classes ??= $this->findClasses() as $class) {
-            if ($class['name'] === $name) {
-                $found[] = $class['strings'][$constant] ?? false;
+            $declarations[$class['name']] = ($declarations[$class['name']] ?? 0) + 1;
+
+            foreach (array_keys(array_filter($class['strings'])) as $constant) {
+                $strings[$class['name']][$constant] = ($strings[$class['name']][$constant] ?? 0) + 1;
             }
         }
 
-        return $found !== [] && ! in_array(false, $found, true);
+        foreach ($strings as $name => $counts) {
+            $strings[$name] = array_map(static fn (int $count): bool => $count === $declarations[$name], $counts);
+        }
+
+        return $strings;
+    }
+
+    /**
+     * One walk finds the class around every "self": bodies are nested, so the innermost one around
+     * a token is the last one that started before it and has not ended.
+     *
+     * @return array<int, int|null>
+     */
+    private function findSelfClasses(): array
+    {
+        $classes = $this->classes ??= $this->findClasses();
+        $selfClasses = [];
+        $open = [];
+        $next = 0;
+
+        foreach ($this->tokens->all as $index => $token) {
+            if (strcasecmp($token->text, 'self') !== 0) {
+                continue;
+            }
+
+            for (; isset($classes[$next]) && $classes[$next]['start'] <= $index; $next++) {
+                $open[] = $next;
+            }
+
+            while ($open !== [] && $classes[$open[count($open) - 1]]['end'] <= $index) {
+                array_pop($open);
+            }
+
+            $selfClasses[$index] = $open === [] ? null : $open[count($open) - 1];
+        }
+
+        return $selfClasses;
     }
 
     /**
@@ -130,6 +177,8 @@ final class KnownConstants
     private function findClasses(): array
     {
         $classes = [];
+        // A closing bracket ends the search too: a keyword in brackets cannot have its body outside them.
+        $bodies = new TokenSearch($this->tokens, '{', ';', ')', ']', '}', T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT);
 
         for ($index = 0; $index < $this->tokens->count; $index++) {
             // "A::class" and the argument name "class:" do not declare a class.
@@ -139,14 +188,19 @@ final class KnownConstants
                 continue;
             }
 
-            $start = $this->tokens->find($index, $this->tokens->count, '{');
+            // A declaration without a body, in a broken file or as a name such as "const INTERFACE",
+            // must not take the body of the next one.
+            $start = $bodies->from($index + 1);
 
-            if ($start !== null) {
-                $end = $this->tokens->closingOf($start) ?? $this->tokens->count;
+            if ($start !== null && $this->tokens->is($start, '{')) {
+                // A body left open ends before the next bracket left open, so that bodies do not overlap.
+                $end = $this->tokens->closingOf($start) ?? $this->tokens->nextOpenAfter($start);
                 $name = $this->tokens->is($index + 1, T_STRING) ? strtolower($this->tokens->all[$index + 1]->text) : '';
                 $classes[] = ['name' => $name, 'start' => $start, 'end' => $end, 'strings' => $this->findStrings($start + 1, $end)];
             }
         }
+
+        usort($classes, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
 
         return $classes;
     }
@@ -182,14 +236,26 @@ final class KnownConstants
     private function findImports(): array
     {
         $imports = [];
+        $bodies = array_column($this->classes ??= $this->findClasses(), 'end', 'start');
+        $statementEnds = new TokenSearch($this->tokens, ';', T_USE, ')', ']', '}');
 
         for ($index = 0; $index < $this->tokens->count; $index++) {
-            // Inside a class, "use" names a trait.
-            if (! $this->tokens->is($index, T_USE) || $this->isInClass($index)) {
+            // Inside a class, "use" names a trait. A body left open can end where the next one starts.
+            while (isset($bodies[$index])) {
+                $index = $bodies[$index];
+            }
+
+            if (! $this->tokens->is($index, T_USE)) {
                 continue;
             }
 
-            $end = $this->tokens->find($index, $this->tokens->count, ';') ?? $this->tokens->count;
+            $end = $statementEnds->from($index + 1) ?? $this->tokens->count;
+
+            // Only a statement ending with ";" or the file imports: a "use" in brackets belongs to a closure,
+            // and one cut short by the next "use" is broken.
+            if ($end < $this->tokens->count && ! $this->tokens->is($end, ';')) {
+                continue;
+            }
 
             foreach ($this->importedNames($index + 1, $end) as [$alias, $name]) {
                 $imports[$alias] = $name;
@@ -199,19 +265,9 @@ final class KnownConstants
         return $imports;
     }
 
-    private function isInClass(int $index): bool
-    {
-        foreach ($this->classes ??= $this->findClasses() as $class) {
-            if ($class['start'] <= $index && $index < $class['end']) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Reads "A\B", "A\B as C" and "A\{B, C as D}". Imported functions and constants have another form.
+     * A group in a group is a syntax error, and reading one would take time and memory for each level.
      *
      * @return list<array{string, string}> Alias and full name.
      */
@@ -227,7 +283,7 @@ final class KnownConstants
                 $names[] = [substr((string) strrchr("\\{$name}", '\\'), 1), $name];
             } elseif ($to === $from + 3 && $this->tokens->is($from + 1, T_AS)) {
                 $names[] = [strtolower($this->tokens->all[$from + 2]->text), $name];
-            } elseif ($this->tokens->is($from + 1, T_NS_SEPARATOR) && $closing !== null) {
+            } elseif ($prefix === '' && $this->tokens->is($from + 1, T_NS_SEPARATOR) && $closing !== null) {
                 $names = [...$names, ...$this->importedNames($from + 3, $closing, $name.'\\')];
             }
         }

@@ -91,6 +91,12 @@ final class PhpIconCallsTest extends TestCase
             $dynamic[] = "\$b ?? {$keyword} \$c ? 'x' : 'y'";
         }
 
+        // These bind more loosely than a ternary, so the result is a bool.
+        foreach (['and', 'or', 'xor'] as $operator) {
+            $dynamic[] = "\$b {$operator} \$c ? 'x' : 'y'";
+            $known[] = "(\$b {$operator} \$c) ? 'x' : 'y'";
+        }
+
         $dynamic = [...$dynamic, "(\$b ? 'x' : 'y') . \$c", "<<<X\n\$b\nX"];
 
         foreach ($known as $argument) {
@@ -128,6 +134,17 @@ final class PhpIconCallsTest extends TestCase
         yield 'class in a namespace block' => ["namespace N { class A { const B = 'x'; } \$a->icon(A::B); }", null];
         yield 'two classes' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(A::B); } }", null];
 
+        yield 'constant named like a declaration keyword' => ["class A { const INTERFACE = 'x'; const Z = 'y'; function c() { \$this->icon(self::Z); \$this->icon(self::INTERFACE); } }", null];
+        yield 'method named like a declaration keyword' => ["abstract class A { const Z = 'y'; abstract function trait(); function c() { \$this->icon(self::Z); } }", null];
+        yield 'class declared in two branches' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = 'y'; } } \$a->icon(A::B);", null];
+        yield 'class declared in two branches with another value' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
+        yield 'inner class in the header of another' => [
+            "new class(new class { const B = 'x'; function f() { \$this->icon(self::B); } }) { const B = D; function g() { \$this->icon(self::B); } };",
+            'self::B',
+        ];
+        yield 'closures in brackets' => ["\$x = [f(function () use (\$a) {}), f(function () use (\$a) {})]; \$a->icon(A::B); class A { const B = 'x'; }", null];
+        yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
+        yield 'self in an inner class' => ["class A { const B = 'x'; function c() { new class { const B = D; function e() { \$this->icon(self::B); } }; } }", 'self::B'];
         yield 'self of another class' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(self::B); } }", 'self::B'];
         yield 'self around an anonymous class' => ["class A { const B = D; function c() { new class { const B = 'x'; }; \$this->icon(self::B); } }", 'self::B'];
         yield 'static can be overridden' => ["class A { const B = 'x'; function c() { \$this->icon(static::B); } }", 'static::B'];
@@ -188,6 +205,7 @@ final class PhpIconCallsTest extends TestCase
             'Heroicon::Home',
         ];
         yield 'class constant' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::class);', 'Heroicon::class'];
+        yield 'trait in a class' => ['class C { use Filament\Support\Icons\Heroicon; function c() { $this->icon(Heroicon::Home); } }', 'Heroicon::Home'];
         yield 'variables of a closure' => ['$f = function () use ($b) {}; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
     }
 

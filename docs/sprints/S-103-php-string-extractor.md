@@ -42,10 +42,16 @@ Scan time, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcac
 
 | Files | Time | Peak memory |
 | --- | --- | --- |
-| 1,000 PHP (2.8 MB) | 267 ms | 17 MB |
-| 1,000 PHP and 1,000 Blade (6.7 MB) | 285 ms | 17 MB |
+| 1,000 PHP (2.8 MB) | 277 ms | 17 MB |
+| 1,000 PHP and 1,000 Blade (6.7 MB) | 289 ms | 17 MB |
 
-Generated files that nest or repeat parts of names, one run each on the same machine: 20,000 nested concatenations (234 KB) take 162 ms, 20,000 nested icon calls with 20,000 parts of names (390 KB) 234 ms, 20,000 separate parts of names (292 KB) 151 ms, 8,000 ternaries nested in their middle part (109 KB) 48 ms. The target is 2 seconds. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
+The target is 2 seconds. Generated files of the shapes that made earlier versions slow stay far below it, median of 5 runs after one warm-up on the same machine:
+
+- Parts of names: 20,000 nested concatenations (234 KB) take 149 ms, 20,000 nested icon calls with 20,000 parts of names (390 KB) 220 ms, 20,000 separate parts (292 KB) 164 ms, and 8,000 ternaries nested in their middle part (109 KB) 49 ms.
+- Syntax errors: 25,000 icon calls left open (317 KB) take 154 ms, 10,000 class bodies left open (195 KB) 88 ms, 20,000 imports without `;` (156 KB) 43 ms, 40,000 imports in brackets (351 KB) 173 ms, 60,000 nested group imports (234 KB) 177 ms, 5,000 class keywords in brackets before one body (83 KB) 28 ms, and 5,000 class keywords in brackets before a long tail (73 KB) 35 ms.
+- Constants: 12,000 declarations of one class name with 17,000 lookups (495 KB) take 318 ms, 14,000 imports and classes (374 KB) 165 ms, 8,000 closures with `use` in an array (210 KB) 123 ms, and 8,000 nested classes that use `self::` (453 KB) 232 ms.
+
+Other shapes were not tried, so the limit is not proven for every file. One shape is known to exceed it, in PHP itself: `PhpToken::tokenize` takes 12.6 s for 38,000 repetitions of `[$a->icon($b]` (482 KB), and 16 ms when the square brackets are round ones. No extractor reads the Blade files yet, so S-102 has to measure again. The file check from the prototype is not needed.
 
 A source file above 512 KB gives a warning and is not scanned. Its tokens can fill the memory, which stops the whole run: a 1.4 MB data file did so with a limit of 128 MB. At 512 KB the densest input tried took 94 MB. The largest file in the 60 projects has 293 KB. The reader stops after 512 KB, so a file of any size is not loaded; the limit also applies to the Blade files of S-102.
 

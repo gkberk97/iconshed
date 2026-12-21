@@ -14,6 +14,7 @@ final class KnownResults
     /** A "?" after one of these belongs to its right side and does not decide the result. */
     private const REACHING_OVER_TERNARY = [
         T_FN, T_FUNCTION, T_THROW, T_YIELD, T_YIELD_FROM, T_PRINT, T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE,
+        T_LOGICAL_AND, T_LOGICAL_OR, T_LOGICAL_XOR,
         '=', T_CONCAT_EQUAL, T_COALESCE_EQUAL, T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_MOD_EQUAL,
         T_POW_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL,
     ];

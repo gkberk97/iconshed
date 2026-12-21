@@ -65,7 +65,8 @@ final readonly class SourceFinder
                 return $this->warnAboutLink($current);
             }
 
-            if ($this->isExcluded($root, $current)) {
+            // Only directories are excluded: a file named "storage" is scanned, as it is when found by a walk.
+            if (! is_file($root.'/'.$current) && $this->isExcluded($root, $current)) {
                 return $this->warn($current, 'The configured path is in an excluded directory.');
             }
         }
