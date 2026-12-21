@@ -45,7 +45,7 @@ final class PhpIconCallsTest extends TestCase
         yield 'comment in the argument' => ['$a->icon( /* c */ $b /* d */ );', '$b'];
 
         yield 'getter' => ['$a->getIcon($b);', null];
-        yield 'getter in other cases' => ['$a->GetIcon($b); $a->get_icon($b); $a->GET_ICON($b);', null];
+        yield 'getter in other cases' => ['$a->GetIcon($b); $a->get_icon($b); $a->GET_ICON($b); $a->GETIcon($b); $a->GETModalIcon($b); $a->gET_ICON($b);', null];
         yield 'getter of another icon' => ['$a->getModalIcon($b);', null];
         yield 'other method' => ['$a->iconColor($b); $a->silicon($b); $a->LEXICON($b); $a->seticon($b);', null];
         yield 'variable method' => ['$a->$myIcon($b);', null];

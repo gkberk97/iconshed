@@ -38,8 +38,8 @@ final readonly class IconCalls
         return $this->tokens->is($index, T_STRING)
             && $this->tokens->is($index + 1, '(')
             && $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)
-            // "icon" in any case, or an end such as "Icon" or "_icon", but not a getter such as "getIcon" or "GET_ICON".
-            && preg_match('/^(?:(?i:icon)|(?![gG]et[A-Z_]|GET_).*(?:Icon|_(?i:icon)))$/', $this->tokens->all[$index]->text) === 1;
+            // "icon" in any case, or an end such as "Icon" or "_icon", but not a getter such as "getIcon", "GETIcon" or "GET_ICON".
+            && preg_match('/^(?:(?i:icon)|(?![gG]et[A-Z]|(?i:get)(?:_|[A-Z][a-z])).*(?:Icon|_(?i:icon)))$/', $this->tokens->all[$index]->text) === 1;
     }
 
     /**

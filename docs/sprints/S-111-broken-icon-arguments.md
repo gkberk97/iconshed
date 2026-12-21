@@ -6,7 +6,7 @@ Found by the independent review of S-103 on 2026-12-21. Requested by the owner o
 
 ## Scope
 
-Files with a syntax error up to 16 KB; larger ones are not scanned (S-103). Each case below was observed on S-103 and behaves the same in its base:
+Files with a syntax error up to 8 KB; larger ones are not scanned (S-103). Each case below was observed on S-103 and behaves the same in its base:
 
 - **A bracket left open inside the argument.** In `$a->icon($c[$b ? 'bi-x' : 'bi-y');` the `[` is never closed, so the call's `)` closes the call. The argument is read as a ternary with two known results, and no dynamic usage is reported. The code meant is most likely `$c[...]`.
 - **A statement end inside the argument.** In `$a->icon($c; return $d ? 'bi-x' : 'bi-y');` a later `)` closes the call. The real argument `$c` is never reported.
@@ -23,7 +23,7 @@ Out of scope: files without a syntax error, whose results must not change.
 
 - The three inputs above give a dynamic usage.
 - Results for syntactically valid files do not change: the 22,888 PHP files and the generated inputs used for S-103 give the same output before and after.
-- The work stays linear: the generated broken files of S-103, cut to 16 KB, stay within their measured times.
+- The work stays linear: the generated broken files of S-103, cut to 8 KB, stay within their measured times.
 
 ## Tests
 
