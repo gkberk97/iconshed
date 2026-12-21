@@ -99,6 +99,11 @@ final class PhpIconCallsTest extends TestCase
 
         $dynamic = [...$dynamic, "(\$b ? 'x' : 'y') . \$c", "<<<X\n\$b\nX"];
 
+        // The pipe of PHP 8.5 passes the condition to a call, which can draw an icon with it.
+        if (PHP_VERSION_ID >= 80500) {
+            $dynamic = [...$dynamic, "'bi-'.\$b |> svg(...) ? 'x' : 'y'", "\$b |> f(...) ? 'x' : 'y'"];
+        }
+
         foreach ($known as $argument) {
             yield $argument => [$argument, false];
         }

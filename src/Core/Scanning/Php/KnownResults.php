@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Iconshed\Core\Scanning\Php;
 
+use PhpToken;
+
 /**
  * Decides whether every value an expression can give is written in the same file.
  *
@@ -19,13 +21,21 @@ final class KnownResults
         T_POW_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL,
     ];
 
+    /** @var list<int|string> Tokens before a "?" that make the result of the ternary unknown. */
+    private readonly array $notKnownBeforeTernary;
+
     /** @var array<int, array{int|null, int}> The colon of each "?" matched so far, and up to which token it was looked for. */
     private array $colons = [];
 
     public function __construct(
         private readonly PhpTokens $tokens,
         private readonly KnownConstants $constants,
-    ) {}
+    ) {
+        // The pipe of PHP 8.5 passes the condition to a call, which can draw an icon with it, as in
+        // "'bi-'.$b |> svg(...) ? 'x' : 'y'". Before PHP 8.5, "|>" is two tokens and a syntax error.
+        $pipe = PhpToken::tokenize('<?php |>')[1];
+        $this->notKnownBeforeTernary = $pipe->text === '|>' ? [...self::REACHING_OVER_TERNARY, $pipe->id] : self::REACHING_OVER_TERNARY;
+    }
 
     /**
      * @return list<int>|null The first token of each result, or null if a result is not known.
@@ -85,7 +95,7 @@ final class KnownResults
     {
         $colon = $this->colonOf($question, $end);
 
-        if ($colon === null || $this->tokens->find($start, $question, ...self::REACHING_OVER_TERNARY) !== null) {
+        if ($colon === null || $this->tokens->find($start, $question, ...$this->notKnownBeforeTernary) !== null) {
             return false;
         }
 
