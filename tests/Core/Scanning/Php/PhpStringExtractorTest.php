@@ -144,6 +144,23 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertCount(1, $aboveLimit->warnings);
     }
 
+    public function test_does_not_scan_a_large_file_with_a_syntax_error(): void
+    {
+        // PHP itself can take minutes to tokenize a broken file, or crash, as S-103 records.
+        $code = "<?php 'bi-x'; ) //";
+        $limit = 8 * 1024;
+
+        $atLimit = $this->extractor()->extract(new SourceFile('app/a.php', str_pad($code, $limit, '.')));
+        $aboveLimit = $this->extractor()->extract(new SourceFile('app/a.php', str_pad($code, $limit + 1, '.')));
+
+        $this->assertCount(1, $atLimit->usages);
+        $this->assertStringContainsString('it was scanned', $atLimit->warnings[0]->message);
+        $this->assertSame([], $aboveLimit->usages);
+        $this->assertCount(1, $aboveLimit->warnings);
+        $this->assertSame(['app/a.php', 1], [$aboveLimit->warnings[0]->file, $aboveLimit->warnings[0]->line]);
+        $this->assertStringContainsString('larger than 8 KB, so it was not scanned for icons in PHP strings', $aboveLimit->warnings[0]->message);
+    }
+
     /**
      * @param  list<string>  $expected
      */

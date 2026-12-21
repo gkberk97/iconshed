@@ -181,10 +181,11 @@ final class KnownConstants
         $bodies = new TokenSearch($this->tokens, '{', ';', ')', ']', '}', T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT);
 
         for ($index = 0; $index < $this->tokens->count; $index++) {
-            // "A::class" and the argument name "class:" do not declare a class.
+            // "A::class", the argument name "class:", constants such as "const TRAIT = ..." and methods
+            // such as "function interface()" or "function &trait()" do not declare a class.
             if (! $this->tokens->is($index, T_CLASS, T_ENUM, T_INTERFACE, T_TRAIT)
-                || $this->tokens->is($index - 1, T_DOUBLE_COLON)
-                || $this->tokens->is($index + 1, ':')) {
+                || $this->tokens->is($index - 1, T_DOUBLE_COLON, T_FUNCTION, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG)
+                || $this->tokens->is($index + 1, ':', '=')) {
                 continue;
             }
 

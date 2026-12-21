@@ -122,6 +122,13 @@ final class PhpIconCallsTest extends TestCase
         yield 'self' => ["class A { const B = 'x'; function c() { \$this->icon(self::B); } }", null];
         yield 'self in any case' => ["class A { const B = 'x'; function c() { \$this->icon(SELF::B); } }", null];
         yield 'class name' => ["\$a->icon(A::B); final class A { private const B = 'x'; }", null];
+        // Before PHP 8.5 a closure cannot be the value of a constant.
+        if (PHP_VERSION_ID >= 80500) {
+            yield 'constant named like a declaration keyword with a closure' => [
+                "class A { const B = 'x'; const TRAIT = static function (\$t) { return \$t->icon(self::B); }; }",
+                null,
+            ];
+        }
         // Before PHP 8.3 this is a syntax error.
         if (PHP_VERSION_ID >= 80300) {
             yield 'constant with a type' => ["class A { const string B = 'x'; function c() { \$this->icon(self::B); } }", null];
@@ -136,6 +143,8 @@ final class PhpIconCallsTest extends TestCase
 
         yield 'constant named like a declaration keyword' => ["class A { const INTERFACE = 'x'; const Z = 'y'; function c() { \$this->icon(self::Z); \$this->icon(self::INTERFACE); } }", null];
         yield 'method named like a declaration keyword' => ["abstract class A { const Z = 'y'; abstract function trait(); function c() { \$this->icon(self::Z); } }", null];
+        yield 'method with a body named like a declaration keyword' => ["class A { const B = 'x'; function interface() { return \$this->icon(self::B); } }", null];
+        yield 'method returning a reference named like a declaration keyword' => ["class A { const B = 'x'; function &trait() { return \$this->icon(self::B); } }", null];
         yield 'class declared in two branches' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = 'y'; } } \$a->icon(A::B);", null];
         yield 'class declared in two branches with another value' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
         yield 'inner class in the header of another' => [

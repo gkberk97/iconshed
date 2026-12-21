@@ -21,6 +21,13 @@ final readonly class PhpStringExtractor implements Extractor
     /** Longer expressions are shortened: nested calls repeat each other's text and could fill the memory. */
     private const MAX_EXPRESSION_BYTES = 200;
 
+    /**
+     * Larger files with a syntax error are not scanned. The syntax check stops at the first error, but
+     * the tokens of the whole file are needed: PHP then takes time that grows with the square of the
+     * closing brackets that do not match, 3.3 seconds for 16 KB, and crashed on 512 KB (see S-103).
+     */
+    private const MAX_BROKEN_BYTES = 8 * 1024;
+
     private const EXPRESSION_END = [';', ',', ')', ']', '}', '?', ':', T_DOUBLE_ARROW, T_COALESCE, T_CLOSE_TAG];
 
     private StringEscapes $escapes;
@@ -45,13 +52,24 @@ final readonly class PhpStringExtractor implements Extractor
         }
 
         $error = $this->findSyntaxError($file->contents);
-        $warnings = $error === null ? [] : [new ScanWarning(
+
+        if ($error === null) {
+            return new ExtractionResult($this->findUsages($file), []);
+        }
+
+        if (strlen($file->contents) > self::MAX_BROKEN_BYTES) {
+            return new ExtractionResult([], [new ScanWarning(
+                $file->path,
+                sprintf('The file has a syntax error and is larger than %d KB, so it was not scanned for icons in PHP strings. Fix the error, or check its icons by hand. %s', intdiv(self::MAX_BROKEN_BYTES, 1024), $error->getMessage()),
+                $error->getLine(),
+            )]);
+        }
+
+        return new ExtractionResult($this->findUsages($file), [new ScanWarning(
             $file->path,
             "The file has a syntax error; it was scanned, but check its icons. {$error->getMessage()}",
             $error->getLine(),
-        )];
-
-        return new ExtractionResult($this->findUsages($file), $warnings);
+        )]);
     }
 
     private function findSyntaxError(string $contents): ?CompileError
