@@ -38,8 +38,10 @@ final readonly class IconCalls
         return $this->tokens->is($index, T_STRING)
             && $this->tokens->is($index + 1, '(')
             && $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)
-            // "icon" in any case, or an end such as "Icon" or "_icon", but not a getter such as "getIcon", "GETIcon" or "GET_ICON".
-            && preg_match('/^(?:(?i:icon)|(?![gG]et[A-Z]|(?i:get)(?:_|[A-Z][a-z])).*(?:Icon|_(?i:icon)))$/', $this->tokens->all[$index]->text) === 1;
+            // An end "icon" in any case, since PHP ignores the case of method names, but not a getter such as
+            // "getIcon", "GETIcon" or "GET_ICON". A word such as "silicon" counts too: a usage too many, never one missed.
+            // A favicon, as in Filament's "favicon()", is the address of a file, never the name of an icon.
+            && preg_match('/^(?![gG]et[A-Z]|(?i:get)(?:_|[A-Z][a-z])|(?i:.*favicon)$).*(?i:icon)$/', $this->tokens->all[$index]->text) === 1;
     }
 
     /**

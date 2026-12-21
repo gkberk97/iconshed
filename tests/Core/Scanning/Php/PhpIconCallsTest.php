@@ -38,6 +38,10 @@ final class PhpIconCallsTest extends TestCase
         yield 'snake case in capitals' => ['$a->NAVIGATION_ICON($b);', '$b'];
         yield 'word that starts like a getter' => ['$a->getawayIcon($b);', '$b'];
         yield 'word that starts like a getter in capitals' => ['$a->GETAWAY_ICON($b);', '$b'];
+        yield 'ending in lower case' => ['$a->navigationicon($b);', '$b'];
+        yield 'ending in capitals' => ['$a->setICON($b);', '$b'];
+        // PHP ignores the case of method names; a word such as "silicon" is reported too, so that no icon is missed.
+        yield 'word ending in icon' => ['$a->silicon($b);', '$b'];
         yield 'only the first argument' => ['$a->icon($b, $c);', '$b'];
         yield 'named argument' => ['$a->icon(size: $c, icon: $b);', '$b'];
         yield 'other named argument' => ['$a->icon(name: $b);', '$b'];
@@ -47,7 +51,9 @@ final class PhpIconCallsTest extends TestCase
         yield 'getter' => ['$a->getIcon($b);', null];
         yield 'getter in other cases' => ['$a->GetIcon($b); $a->get_icon($b); $a->GET_ICON($b); $a->GETIcon($b); $a->GETModalIcon($b); $a->gET_ICON($b);', null];
         yield 'getter of another icon' => ['$a->getModalIcon($b);', null];
-        yield 'other method' => ['$a->iconColor($b); $a->silicon($b); $a->LEXICON($b); $a->seticon($b);', null];
+        yield 'other method' => ['$a->iconColor($b); $a->icons($b); $a->iconic($b);', null];
+        // Filament's favicon() takes the address of a file, never the name of an icon.
+        yield 'favicon' => ['$a->favicon($b); $a->FavIcon($b); $a->tryHighResFavicon($b);', null];
         yield 'variable method' => ['$a->$myIcon($b);', null];
         yield 'property' => ['$a->icon; $a->icon = ($b);', null];
         yield 'declaration' => ['function icon($b) {}', null];
