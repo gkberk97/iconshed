@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Iconshed\Tests\Core\Scanning;
 
+use ErrorException;
 use Iconshed\Core\Scanning\FoundSources;
 use Iconshed\Core\Scanning\ScanWarning;
 use Iconshed\Core\Scanning\SourceFinder;
@@ -190,6 +191,33 @@ final class SourceFinderTest extends TestCase
             unlink($sibling.'/secret.php');
             rmdir($sibling);
         }
+    }
+
+    public function test_lists_a_link_replaced_by_a_file_while_it_is_resolved(): void
+    {
+        // An editor can replace the link after it was seen as one; a host that turns warnings into exceptions
+        // must not stop the scan.
+        $this->project->write('app/Menu.php');
+        $this->project->link('app/Menu.php', 'app/Linked.php');
+        $replace = function (string $link): void {
+            unlink($link);
+            $this->project->write('app/Linked.php');
+        };
+        // Every error is reported and thrown, also one that "@" would silence.
+        $previousLevel = error_reporting(E_ALL);
+        set_error_handler(static function (int $severity, string $message): never {
+            throw new ErrorException($message, 0, $severity);
+        });
+
+        try {
+            $found = (new SourceFinder($replace))->find($this->project->root, ['app']);
+        } finally {
+            restore_error_handler();
+            error_reporting($previousLevel);
+        }
+
+        $this->assertSame(['app/Linked.php', 'app/Menu.php'], $found->files);
+        $this->assertSame([], $found->warnings);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]

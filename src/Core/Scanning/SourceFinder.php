@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Iconshed\Core\Scanning;
 
+use Closure;
+
 /**
  * Lists the files below the configured paths. Excluded directories: ADR-0002.
  */
@@ -16,6 +18,12 @@ final readonly class SourceFinder
 
     /** As many links in a row as Linux follows. */
     private const MAX_LINK_HOPS = 40;
+
+    /**
+     * @param  (Closure(string): void)|null  $beforeReadingLink  Called with each link before it is read; a seam for
+     *                                                           tests that change the link at that moment.
+     */
+    public function __construct(private ?Closure $beforeReadingLink = null) {}
 
     /**
      * @param  list<string>  $paths  Files or directories relative to the root.
@@ -144,12 +152,35 @@ final readonly class SourceFinder
      */
     private function lastLinkTarget(string $link): string
     {
-        for ($hops = 0; $hops < self::MAX_LINK_HOPS && is_link($link) && ($target = readlink($link)) !== false; $hops++) {
+        for ($hops = 0; $hops < self::MAX_LINK_HOPS && is_link($link); $hops++) {
+            $this->beforeReadingLink?->__invoke($link);
+            $target = $this->readLink($link);
+
+            if ($target === false) {
+                break;
+            }
+
             $isAbsolute = self::IS_WINDOWS ? preg_match(self::ABSOLUTE_PATH, $target) === 1 : str_starts_with($target, '/');
             $link = $isAbsolute ? $target : dirname($link).'/'.$target;
         }
 
         return $link;
+    }
+
+    /**
+     * The link can have been replaced since is_link(); the loop then ends at that path, which is checked as it is
+     * now. Its warning must not stop the scan where warnings become exceptions, and "@" does not keep it from an
+     * error handler.
+     */
+    private function readLink(string $link): string|false
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return readlink($link);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     private function isExcluded(string $root, string $path): bool
