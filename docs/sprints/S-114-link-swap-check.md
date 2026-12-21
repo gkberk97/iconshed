@@ -10,9 +10,9 @@ Since S-103, `SourceFinder` skips a symbolic link to a file outside the project 
 
 Proposal: a second check in `FilesystemSourceReader`, bound to the opened handle and run before the contents are read (`stream_get_contents`). A check of a path alone is not enough: the path can change between any two calls. CodeRabbit showed on 2026-12-21 (PHP 8.4) that `realpath`, then `stat` of the resolved path, accepts an outside handle when the links are changed between the open, the `realpath` and the `stat`.
 
-- After the open, the existing `fstat` check for a regular file runs first. Then take the device and inode of the handle from the same `fstat`. An inode of 0, whatever the device, as some network and FUSE file systems give, means the handle cannot be identified, since any two files would compare equal; it is handled as in the open question below, not by skipping every file.
+- After the open, the existing `fstat` check for a regular file runs first. Then take the device and inode of the handle from the same `fstat`. An inode of 0, whatever the device, as some network and FUSE file systems give, means the handle cannot be identified, since any two files would compare equal. Its result is decided by the owner in the open question below; the check is not built before that answer.
 - Call `clearstatcache(true)`, without a path, before each `realpath` and `lstat` of the check. PHP keeps resolved paths in its realpath cache (120 seconds by default) and does not notice when another process changes a link. The independent review showed on 2026-12-21 that without the clear, the check passes on a stale path after `app/` is swapped for a link to outside, and reads the outside file. Clearing only the file's own entry is not enough: the stale entry of its directory still answers.
-- Resolve the path with `realpath` to R, and require R to be inside the project, with the same rule as `SourceFinder`. The project root is resolved in each check, as `SourceFinder` does, and here after the clear, so that a root reached through a link that is repointed during the scan, such as a deploy's `current` link, is not taken for outside.
+- Resolve the path with `realpath` to R, and require R to be inside the project, with the same rule as `SourceFinder`. The project root is resolved once per pass, as `SourceFinder` does, here after the first clear and before the path, so that a root reached through a link that is repointed during the scan, such as a deploy's `current` link, is not taken for outside.
 - Take R with `lstat`, which does not follow a link in its last part. Require a regular file, not a link, with the same device and inode as the handle.
 - Require `realpath(R) === R`, so that R is still a path without links after the comparison.
 
@@ -20,10 +20,10 @@ Each pass of the check ends in one of four results:
 
 - **Pass:** every step above holds. The contents are read.
 - **Outside:** R, or the second `realpath`, lies outside the freshly resolved project root.
-- **Not regular:** R is inside but neither a regular file nor a link.
+- **Not regular:** the handle is not a regular file, or R is inside but neither a regular file nor a link.
 - **Change:** anything else: the device or inode differs, R is a link, or a `realpath` or `lstat`, of the path or of the root, fails for any reason. A failure cannot tell a saved, renamed, deleted or checked-out file from a lost permission or a link loop, but nothing is read in any of them. This takes precedence over the rule of `SourceFinder` that a link which cannot be resolved counts as outside.
 
-A first pass that does not end in Pass gets one retry: close the handle, open the file again and run a second pass with the same rules. A harmless change during the scan, such as an atomic save, a tracked link made by `git checkout`, or a deploy that repoints the root's `current` link between two calls, then reads correctly; a lasting swap to outside is still outside. The second pass decides:
+A first pass that does not end in Pass, Outside included, gets one retry: close the handle, open the file again and run a second pass with the same rules, from the `fstat` of the new handle on. A harmless change during the scan, such as an atomic save, a tracked link made by `git checkout`, or a deploy that repoints the root's `current` link between two calls, then reads correctly; a lasting swap to outside is still outside. The second pass decides:
 
 - Pass: the contents are read.
 - Outside: the warning that `SourceFinder` gives for a link to outside.
@@ -37,7 +37,7 @@ Out of scope: hard links, which cannot be told from ordinary files; linked direc
 ## Acceptance criteria
 
 - A file replaced by a link to outside after it was found is skipped with a warning and its contents appear nowhere in the result.
-- A file saved by an editor, renamed, deleted or changed by `git checkout` during the scan is read, or skipped with the "changed during the scan" warning; never with the warning for a link to outside.
+- A single harmless change to a file during the scan (saved by an editor, renamed, deleted, changed by `git checkout` to anything but a link to outside, or a deploy that repoints the root's `current` link) ends in its contents, the "changed during the scan" warning, or the not-regular warning if the file became a directory or a pipe; never in the warning for a link to outside. Two changes during the check of one file may end there; nothing outside is read either way.
 - Files and links inside the project read as before; results for the 22,888 PHP files and the 60 projects do not change.
 - The scan of 1,000 files stays within the measured time of S-103 (5 runs, median), measured with the cache clears in place.
 
@@ -46,12 +46,12 @@ Out of scope: hard links, which cannot be told from ordinary files; linked direc
 Reader tests that change links between the steps of the check, through a seam that runs a step of the test between them. Every change a test makes between steps is made by another process, for example through `exec`: PHP's own `unlink`, `rename` and `rmdir` clear the realpath cache and would hide a missing clear. These tests are skipped where links cannot be made or the commands they run are missing, as on Windows. They cover at least:
 
 - a file replaced by a link to outside after it was found;
-- the sequence CodeRabbit reported: open while the path links outside, then link it inside before `realpath`, then link the resolved file outside before the next step;
+- the sequence CodeRabbit reported: open while the path links outside, then link it inside before `realpath`, then link the resolved file outside before the next step and leave it so. The first pass ends in Change, the second in Outside;
 - a parent directory swapped for a link to outside after another file of it was resolved, so that the realpath cache holds the old path;
 - a parent directory that links outside at the open, is the real directory before `realpath`, and links outside again before `lstat`; only the `realpath(R) === R` step catches it;
 - an atomic save between the open and the check, which gives the new contents with no warning after the retry; a tracked link to a file inside the project put in place by a checkout, which is read after the retry; and a file deleted after the open, or changed again during the retry, which gives the "changed during the scan" warning;
-- a project root reached through a link that is repointed during the scan, between the open and the check and between the two `realpath` calls, whose files are still read after the retry;
-- a path that is inside but neither a regular file nor a link at the check, which gives the warning for a file that is not regular;
+- a project root reached through a link that is repointed during the scan, between the `realpath` of the root and that of the path, so that the first pass ends in Outside; the file is read after the retry;
+- a path that is a directory at the first `lstat` and a regular file again at the reopen, which is read after the retry; and a path that stays a directory through the retry, which gives the warning for a file that is not regular;
 - a handle whose inode is 0, through the seam, once the open question below is answered;
 - files that are still read, with their contents and no warning: a plain file, a link to a file in `vendor/`, a chain of links, and a project root reached through a linked directory, as `/tmp` is on macOS.
 
