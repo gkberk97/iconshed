@@ -157,7 +157,7 @@ final class SourceFinderTest extends TestCase
         $this->assertSame(['app/loop'], $this->warnedFiles($found));
     }
 
-    public function test_reads_a_linked_file_whose_target_is_in_an_excluded_directory(): void
+    public function test_lists_a_linked_file_whose_target_is_in_an_excluded_directory(): void
     {
         // Someone linked the file into a scanned folder on purpose (ADR-0002).
         $this->project->write('app/Menu.php');

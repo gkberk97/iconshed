@@ -4,12 +4,12 @@
 
 ## First task: a PHP 8.5 job in CI
 
-Assigned by the owner on 2026-12-21, before the extractor work. Four tests of S-103 run only on PHP 8.5 and are skipped by the whole CI matrix (PHP 8.2-8.4): the pipe `|>` cases, the pipe search in `KnownResults`, and a closure as the value of a class constant. A regression there would pass CI unnoticed.
+Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-103 exist only on PHP 8.5, so the whole CI matrix (PHP 8.2-8.4) never runs them. In `tests/Core/Scanning/Php/PhpIconCallsTest.php`: the pipe `|>` data sets of the dynamic-argument provider, the test `test_a_pipe_outside_the_argument_leaves_it_known` (`#[RequiresPhp]`, reported as skipped), and the data set with a closure as the value of a class constant. They cover the pipe search in `KnownResults`. A regression there would pass CI unnoticed.
 
-- Add one job to `.github/workflows/tests.yml`: Ubuntu, PHP 8.5, Laravel 13, `prefer-stable`. Not the whole matrix on 8.5.
+- Add an `include` entry to the test matrix in `.github/workflows/tests.yml`, as for the Windows job: Ubuntu, PHP 8.5, Laravel 13, `prefer-stable`. Not the whole matrix on 8.5. An `include` entry is part of the `tests` job, which `CI passed` already lists in `needs`; a separate job would have to be added there.
 - Change the CI matrix line in `AGENTS.md` to say so.
-- Before relying on it, check in the `shivammathur/setup-php` docs that the pinned version installs PHP 8.5, and check whether the `CI passed` check lists jobs by name, so that the new job counts.
-- Acceptance: the job runs and the four tests are not skipped in it. Locally, PHP 8.5.4 with Laravel 13.48, Testbench 11.5 and PHPUnit 13.4 passes all tests (2026-12-21).
+- Before relying on it, check in the `shivammathur/setup-php` docs that the pinned version installs PHP 8.5.
+- Acceptance: in the 8.5 job, `test_a_pipe_outside_the_argument_leaves_it_known` runs, and the job runs the extra 8.5 data sets, so it reports more tests than the PHP 8.4 Ubuntu job. Locally, PHP 8.5.4 with Laravel 13.48, Testbench 11.5 and PHPUnit 13.4 passes all tests (2026-12-21).
 
 ## Scope
 
