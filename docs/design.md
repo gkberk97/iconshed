@@ -156,7 +156,7 @@ Fark adımı iki yola ayrılır: `sync` eksikleri indirip yazar, `check` yalnız
 | `Custom` | Config’te tanımlanan kalıp, örneğin `@icon('lock')` | Config’te belirtilen |
 | `Annotation` | `{{-- icons: lucide:sun lucide:moon --}}` veya `// icons: ...` | Tümü |
 
-**Taranacak yerler:** Varsayılan `app/`, `resources/views/`, `routes/` ve `config/`. `Modules/` veya `packages/` gibi ek klasörler config’ten eklenir; Composer ve npm bağımlılıkları (`vendor/`, `node_modules/`) ile kökteki `storage/` her zaman dışarıda kalır; ayrıntı [ADR-0002](adr/0002-excluded-directories.md)’de.
+**Taranacak yerler:** Varsayılan `app/`, `resources/views/`, `routes/` ve `config/`. `Modules/` veya `packages/` gibi ek klasörler config’ten eklenir; Composer ve npm bağımlılıkları (`vendor/`, `node_modules/`) ile kökteki `storage/` her zaman dışarıda kalır. İstisna: taranan bir klasördeki dosya, proje içinde bu klasörlerden birine işaret eden bir sembolik linkse okunur, çünkü o dosya bilerek linklenmiştir; proje dışına işaret eden link uyarıyla atlanır. Ayrıntı [ADR-0002](adr/0002-excluded-directories.md)’de.
 
 **Bilinen önekler:** Hangi dizenin ikon olduğu, projede kurulu setlerin öneklerinden bilinir: blade-icons config’i ve kilit dosyası. Hiç set yoksa ilk 7 setin önekleri kullanılır; sonradan eklenecek set config’te belirtilir, listede olmayan bir setin öneki görülürse `sync` ve `check` uyarır ([ADR-0005](adr/0005-prefix-list-fallback.md)). Rastgele bir dize (örneğin `'line-through'`) ancak öneki bir sete aitse ikon sayılır. Ölçümde kısa öneklerin yanlış eşleşme ürettiği görüldü.
 
