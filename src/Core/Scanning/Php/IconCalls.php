@@ -77,7 +77,8 @@ final readonly class IconCalls
             $icon ??= $value;
         }
 
-        // "->icon(...)" creates a closure and passes no icon.
-        return $icon !== null && $icon[1] === $icon[0] + 1 && $this->tokens->is($icon[0], T_ELLIPSIS) ? null : $icon;
+        // "->icon(...)" creates a closure, which is called later with icons this file does not show: it is
+        // reported as the dynamic usage "...".
+        return $icon;
     }
 }

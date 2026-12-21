@@ -15,11 +15,11 @@ final class Blocks
 
     private const ENDING = [T_ENDIF, T_ENDWHILE, T_ENDFOR, T_ENDFOREACH, T_ENDSWITCH, T_ENDDECLARE];
 
-    /** A keyword after one of these is a name, as in "A::if()", "function endif()" or "case EndIf". */
-    private const BEFORE_A_NAME = [
-        T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_FUNCTION, T_CONST, T_CASE,
-        T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG,
-    ];
+    /** An opening keyword after one of these is a name, as in "A::if()" or "function &if()". */
+    private const BEFORE_A_NAME = [T_DOUBLE_COLON, T_FUNCTION, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG];
+
+    /** An end keyword is a statement only after one of these; elsewhere, as in "const ENDIF" or "foo as endif", a name. */
+    private const BEFORE_A_STATEMENT = [';', '}', ':', T_INLINE_HTML];
 
     /** @var list<int> The end of each block in braces open at the last index asked, innermost last. */
     private array $open = [];
@@ -71,11 +71,11 @@ final class Blocks
         return $closing !== null && $this->tokens->is($closing + 1, ':');
     }
 
-    /** An end keyword ends a statement; elsewhere, as in "const ENDIF = 1" or "f(endif: 1)", it is a name. */
+    /** A name such as "f(endif: 1)" or "case EndIf;" is not followed or not preceded as a statement is. */
     private function endsWithColon(int $index): bool
     {
         return $this->tokens->is($index, ...self::ENDING)
             && $this->tokens->is($index + 1, ';', T_CLOSE_TAG)
-            && ! $this->tokens->is($index - 1, ...self::BEFORE_A_NAME);
+            && $this->tokens->is($index - 1, ...self::BEFORE_A_STATEMENT);
     }
 }

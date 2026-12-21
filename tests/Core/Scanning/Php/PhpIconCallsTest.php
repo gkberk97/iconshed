@@ -51,6 +51,7 @@ final class PhpIconCallsTest extends TestCase
 
         yield 'getter' => ['$a->getIcon($b);', null];
         yield 'getter in other cases' => ['$a->GetIcon($b); $a->get_icon($b); $a->GET_ICON($b); $a->GETIcon($b); $a->GETModalIcon($b); $a->gET_ICON($b);', null];
+        yield 'getter with capitals after get' => ['$a->getSVGIcon($b);', null];
         yield 'getter of another icon' => ['$a->getModalIcon($b);', null];
         yield 'other method' => ['$a->iconColor($b); $a->icons($b); $a->iconic($b);', null];
         // Filament's favicon() takes the address of a file, never the name of an icon.
@@ -62,7 +63,8 @@ final class PhpIconCallsTest extends TestCase
         yield 'declaration' => ['function icon($b) {}', null];
         yield 'function' => ['icon($b);', null];
         yield 'no argument' => ['$a->icon();', null];
-        yield 'closure of the method' => ['$a->icon(...);', null];
+        // The closure is called later, with icons this file does not show, as in "array_map($a->icon(...), $names)".
+        yield 'closure of the method' => ['$a->icon(...);', '...'];
         yield 'comment' => ['// $a->icon($b)', null];
     }
 
@@ -144,7 +146,9 @@ final class PhpIconCallsTest extends TestCase
     public function test_sees_calls_and_constants_whatever_the_locale(): void
     {
         // In a Turkish locale "I" and "i" are not a pair of cases, which a case-blind pattern would follow.
-        if (setlocale(LC_ALL, 'tr_TR.UTF-8', 'tr_TR.utf8', 'tr_TR') === false) {
+        $previous = setlocale(LC_ALL, '0');
+
+        if (setlocale(LC_ALL, 'tr_TR.UTF-8', 'tr_TR.utf8', 'tr_TR', 'Turkish_Turkey.1254', 'tr-TR') === false) {
             $this->markTestSkipped('The Turkish locale is not installed.');
         }
 
@@ -152,7 +156,7 @@ final class PhpIconCallsTest extends TestCase
             $this->assertSame(['$b', '$c'], $this->dynamicUsages('$a->navigationIcon($b); $a->ICON($c);'));
             $this->assertSame([], $this->dynamicUsages("class I { const ICON = 'x'; } \$a->icon(I::ICON);"));
         } finally {
-            setlocale(LC_ALL, 'C');
+            setlocale(LC_ALL, $previous === false ? 'C' : $previous);
         }
     }
 
@@ -237,6 +241,13 @@ final class PhpIconCallsTest extends TestCase
         yield 'end keyword after an object operator' => ["if (! class_exists('I')): \$c->endif; class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
         yield 'opening keyword as a method name' => ["\$e = \$c ? A::if(\$d) : 'y'; class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'opening keyword as a declared method' => ["class H { function if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'end keyword as a trait alias' => ["if (! class_exists('I')): class H { use T { foo as endif; } } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword as a trait alias with a modifier' => ["if (! class_exists('I')): class H { use T { foo as protected endif; } } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword as a class constant' => ["if (! class_exists('I')): echo H::ENDIF; class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword after a block in braces' => ["if (\$b): if (\$c) { f(); } endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'end keyword after an empty else' => ["if (\$b): f(); else: endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'end keyword after inline text' => ["if (\$b): ?> x <?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'opening keyword as a method declared by reference' => ["class H { function &if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'end keyword before a closing tag' => ["if (\$b): f(); endif ?> <?php class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'class in the global namespace block' => ["namespace { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
