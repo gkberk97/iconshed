@@ -38,10 +38,22 @@ final readonly class IconCalls
         return $this->tokens->is($index, T_STRING)
             && $this->tokens->is($index + 1, '(')
             && $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)
-            // An end "icon" in any case, since PHP ignores the case of method names, but not a getter such as
-            // "getIcon", "GETIcon" or "GET_ICON". A word such as "silicon" counts too: a usage too many, never one missed.
-            // A favicon, as in Filament's "favicon()", is the address of a file, never the name of an icon.
-            && preg_match('/^(?![gG]et[A-Z]|(?i:get)(?:_|[A-Z][a-z])|(?i:.*favicon)$).*(?i:icon)$/', $this->tokens->all[$index]->text) === 1;
+            && $this->isIconName($this->tokens->all[$index]->text);
+    }
+
+    /**
+     * An end "icon" in any case, since PHP ignores the case of method names, but not a getter such as "getIcon",
+     * "GETIcon" or "GET_ICON". A word such as "silicon" counts too: a usage too many, never one missed. Filament's
+     * "favicon()" takes the address of a file, never the name of an icon.
+     *
+     * No case-blind pattern: its cases follow the locale, and in a Turkish one "I" is not the capital of "i".
+     */
+    private function isIconName(string $name): bool
+    {
+        // ASCII only since PHP 8.2, whatever the locale.
+        return str_ends_with(strtolower($name), 'icon')
+            && $name !== 'favicon'
+            && preg_match('/^(?:[gG]et[A-Z]|[gG][eE][tT](?:_|[A-Z][a-z]))/', $name) !== 1;
     }
 
     /**

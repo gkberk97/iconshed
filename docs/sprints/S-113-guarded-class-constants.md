@@ -9,12 +9,16 @@ Found by the independent review of S-103 on 2026-12-21; both cases are older tha
 Since S-103, a class declared only once and inside a block, such as `if (! class_exists('I')) { class I { ... } }`, is not known. Two shapes still are:
 
 - **A guard that leaves the file before the class.** In `if (class_exists('I')) { return; } class I { const F = 'bi-x'; } $a->icon(I::F);` the class stands outside any block, but when another file declared `I` first, this file stops at the `return` and `I::F` is the other file's value. The same holds without braces (`if (...) return;`) and for `exit` or `die`.
-- **Two declarations inside one guarded block.** In `if (! class_exists('I')) { if ($v) { class I { ... } } else { class I { ... } } }` the two declarations are taken as the two branches of a condition and known, but the block around both may not run.
+- **Two or more declarations that may all not run.** Any two declarations count as the two branches of a condition and are known, but neither may run:
+  - inside one guarded block: `if (! class_exists('I')) { if ($v) { class I { ... } } else { class I { ... } } }`;
+  - in two separate guards: `if (! class_exists('I')) { class I { ... } } if (! class_exists('I')) { class I { ... } }`;
+  - one in a guard and one in a function: `if (! class_exists('I')) { class I { ... } } function boot() { class I { ... } }`.
+  Found by the independent review and the owner's code review of S-103 on 2026-12-21.
 
 Proposal:
 
 - Treat a class as not known when a `return`, `exit` or `die` outside any function or class body comes before its declaration. `Blocks` needs to tell the bodies of functions, methods, closures and classes from the blocks of statements such as `if`.
-- Count two or more declarations as known only when no block encloses all of them.
+- Count two or more declarations as known only when one of them stands outside any block, or when they are the branches of one `if`/`else` (or `if (...): else: endif;`) that itself stands outside any block.
 
 Out of scope: classes from other files, which are never known.
 

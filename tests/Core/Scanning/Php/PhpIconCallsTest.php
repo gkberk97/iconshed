@@ -9,6 +9,7 @@ use Iconshed\Core\Scanning\KnownPrefixes;
 use Iconshed\Core\Scanning\Php\PhpStringExtractor;
 use Iconshed\Core\Scanning\SourceFile;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -53,7 +54,9 @@ final class PhpIconCallsTest extends TestCase
         yield 'getter of another icon' => ['$a->getModalIcon($b);', null];
         yield 'other method' => ['$a->iconColor($b); $a->icons($b); $a->iconic($b);', null];
         // Filament's favicon() takes the address of a file, never the name of an icon.
-        yield 'favicon' => ['$a->favicon($b); $a->FavIcon($b); $a->tryHighResFavicon($b);', null];
+        yield 'favicon' => ['$a->favicon($b);', null];
+        yield 'favourite icon' => ['$a->setFavIcon($b);', '$b'];
+        yield 'favicon in another case' => ['$a->FavIcon($b);', '$b'];
         yield 'variable method' => ['$a->$myIcon($b);', null];
         yield 'property' => ['$a->icon; $a->icon = ($b);', null];
         yield 'declaration' => ['function icon($b) {}', null];
@@ -107,7 +110,14 @@ final class PhpIconCallsTest extends TestCase
 
         // The pipe of PHP 8.5 passes the condition to a call, which can draw an icon with it.
         if (PHP_VERSION_ID >= 80500) {
-            $dynamic = [...$dynamic, "'bi-'.\$b |> svg(...) ? 'x' : 'y'", "\$b |> f(...) ? 'x' : 'y'"];
+            $dynamic = [
+                ...$dynamic,
+                "'bi-'.\$b |> svg(...) ? 'x' : 'y'",
+                "\$b |> f(...) ? 'x' : 'y'",
+                "(\$b |> svg(...)) ? 'x' : 'y'",
+                "match (\$b |> f(...)) { 1 => 'x', default => 'y' }",
+                "match (true) { \$b |> f(...) => 'x', default => 'y' }",
+            ];
         }
 
         foreach ($known as $argument) {
@@ -123,6 +133,27 @@ final class PhpIconCallsTest extends TestCase
     public function test_knows_constants_of_the_same_file(string $code, ?string $expression): void
     {
         $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
+    }
+
+    #[RequiresPhp('>= 8.5.0')]
+    public function test_a_pipe_outside_the_argument_leaves_it_known(): void
+    {
+        $this->assertSame([], $this->dynamicUsages("\$c = \$d |> f(...); \$a->icon(\$b ? 'x' : 'y'); \$e = \$f |> g(...);"));
+    }
+
+    public function test_sees_calls_and_constants_whatever_the_locale(): void
+    {
+        // In a Turkish locale "I" and "i" are not a pair of cases, which a case-blind pattern would follow.
+        if (setlocale(LC_ALL, 'tr_TR.UTF-8', 'tr_TR.utf8', 'tr_TR') === false) {
+            $this->markTestSkipped('The Turkish locale is not installed.');
+        }
+
+        try {
+            $this->assertSame(['$b', '$c'], $this->dynamicUsages('$a->navigationIcon($b); $a->ICON($c);'));
+            $this->assertSame([], $this->dynamicUsages("class I { const ICON = 'x'; } \$a->icon(I::ICON);"));
+        } finally {
+            setlocale(LC_ALL, 'C');
+        }
     }
 
     #[DataProvider('constantsOfBrokenFiles')]
@@ -199,6 +230,14 @@ final class PhpIconCallsTest extends TestCase
         yield 'class declared after an if of the other syntax' => ["if (\$b): f(); endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'class declared after a ternary in a condition' => ["if (\$b ? 1 : 2) { f(); } while (\$b) f(); class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'class declared inside a function with a return type' => ["function f(): int { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword as a method name' => ["if (! class_exists('I')): class H { function endif() {} } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword as a constant name' => ["if (! class_exists('I')): class H { const ENDIF = 1; } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword as an enum case' => ["if (! class_exists('I')): enum H { case EndWhile; } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword as an argument name' => ["if (! class_exists('I')): f(endif: 1); class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'end keyword after an object operator' => ["if (! class_exists('I')): \$c->endif; class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
+        yield 'opening keyword as a method name' => ["\$e = \$c ? A::if(\$d) : 'y'; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'opening keyword as a declared method' => ["class H { function if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'end keyword before a closing tag' => ["if (\$b): f(); endif ?> <?php class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'class in the global namespace block' => ["namespace { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
         yield 'self in an inner class' => ["class A { const B = 'x'; function c() { new class { const B = D; function e() { \$this->icon(self::B); } }; } }", 'self::B'];

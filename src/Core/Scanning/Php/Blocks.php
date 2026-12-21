@@ -15,6 +15,12 @@ final class Blocks
 
     private const ENDING = [T_ENDIF, T_ENDWHILE, T_ENDFOR, T_ENDFOREACH, T_ENDSWITCH, T_ENDDECLARE];
 
+    /** A keyword after one of these is a name, as in "A::if()", "function endif()" or "case EndIf". */
+    private const BEFORE_A_NAME = [
+        T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_FUNCTION, T_CONST, T_CASE,
+        T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG,
+    ];
+
     /** @var list<int> The end of each block in braces open at the last index asked, innermost last. */
     private array $open = [];
 
@@ -32,7 +38,7 @@ final class Blocks
                 $this->open[] = $this->tokens->closingOf($this->next) ?? $this->tokens->count;
             } elseif ($this->opensWithColon($this->next)) {
                 $this->openWithColon++;
-            } elseif ($this->tokens->is($this->next, ...self::ENDING)) {
+            } elseif ($this->endsWithColon($this->next)) {
                 $this->openWithColon = max(0, $this->openWithColon - 1);
             }
         }
@@ -54,12 +60,22 @@ final class Blocks
     /** "else:" and "elseif (...):" go on with the block their "if" opened. */
     private function opensWithColon(int $index): bool
     {
-        if (! $this->tokens->is($index, ...self::OPENING_WITH_COLON) || ! $this->tokens->is($index + 1, '(')) {
+        if (! $this->tokens->is($index, ...self::OPENING_WITH_COLON)
+            || ! $this->tokens->is($index + 1, '(')
+            || $this->tokens->is($index - 1, ...self::BEFORE_A_NAME)) {
             return false;
         }
 
         $closing = $this->tokens->closingOf($index + 1);
 
         return $closing !== null && $this->tokens->is($closing + 1, ':');
+    }
+
+    /** An end keyword ends a statement; elsewhere, as in "const ENDIF = 1" or "f(endif: 1)", it is a name. */
+    private function endsWithColon(int $index): bool
+    {
+        return $this->tokens->is($index, ...self::ENDING)
+            && $this->tokens->is($index + 1, ';', T_CLOSE_TAG)
+            && ! $this->tokens->is($index - 1, ...self::BEFORE_A_NAME);
     }
 }

@@ -38,7 +38,7 @@ final class KnownConstants
         $class = strtolower($this->tokens->all[$index]->text);
         $constant = $this->tokens->all[$index + 2]->text;
 
-        if (preg_match('/^(?!class$)[a-z_\x80-\xff]/Di', $constant) !== 1) {
+        if (preg_match('/^(?![cC][lL][aA][sS][sS]$)[A-Za-z_\x80-\xff]/D', $constant) !== 1) {
             return false;
         }
 

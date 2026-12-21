@@ -21,8 +21,8 @@ final class KnownResults
         T_POW_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL,
     ];
 
-    /** @var list<int|string> Tokens before a "?" that make the result of the ternary unknown. */
-    private readonly array $notKnownBeforeTernary;
+    /** @var list<int>|null The index of each pipe "|>" of PHP 8.5, in order, once looked for. */
+    private ?array $pipes = null;
 
     /** @var array<int, array{int|null, int}> The colon of each "?" matched so far, and up to which token it was looked for. */
     private array $colons = [];
@@ -30,12 +30,7 @@ final class KnownResults
     public function __construct(
         private readonly PhpTokens $tokens,
         private readonly KnownConstants $constants,
-    ) {
-        // The pipe of PHP 8.5 passes the condition to a call, which can draw an icon with it, as in
-        // "'bi-'.$b |> svg(...) ? 'x' : 'y'". Before PHP 8.5, "|>" is two tokens and a syntax error.
-        $pipe = PhpToken::tokenize('<?php |>')[1];
-        $this->notKnownBeforeTernary = $pipe->text === '|>' ? [...self::REACHING_OVER_TERNARY, $pipe->id] : self::REACHING_OVER_TERNARY;
-    }
+    ) {}
 
     /**
      * @return list<int>|null The first token of each result, or null if a result is not known.
@@ -44,7 +39,46 @@ final class KnownResults
     {
         $results = [];
 
-        return $this->has($start, $end, $results) ? $results : null;
+        // A pipe passes a value to a call, which can draw an icon with it, as in "($b |> svg(...)) ? 'x' : 'y'",
+        // wherever it stands in the argument.
+        return ! $this->hasPipe($start, $end) && $this->has($start, $end, $results) ? $results : null;
+    }
+
+    private function hasPipe(int $start, int $end): bool
+    {
+        $pipes = $this->pipes ??= $this->findPipes();
+        // A binary search for the first pipe at or after the start.
+        [$low, $high] = [0, count($pipes)];
+
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+
+            if ($pipes[$middle] < $start) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return ($pipes[$low] ?? $end) < $end;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function findPipes(): array
+    {
+        // Before PHP 8.5, "|>" is two tokens and a syntax error.
+        $pipe = PhpToken::tokenize('<?php |>')[1];
+        $pipes = [];
+
+        foreach ($pipe->text === '|>' ? $this->tokens->all : [] as $index => $token) {
+            if ($token->id === $pipe->id) {
+                $pipes[] = $index;
+            }
+        }
+
+        return $pipes;
     }
 
     /**
@@ -95,7 +129,7 @@ final class KnownResults
     {
         $colon = $this->colonOf($question, $end);
 
-        if ($colon === null || $this->tokens->find($start, $question, ...$this->notKnownBeforeTernary) !== null) {
+        if ($colon === null || $this->tokens->find($start, $question, ...self::REACHING_OVER_TERNARY) !== null) {
             return false;
         }
 
