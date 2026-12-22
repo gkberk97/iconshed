@@ -6,21 +6,22 @@ Found by the independent review of S-103 on 2026-12-21. Requested by the owner o
 
 ## Scope
 
-Files with a syntax error up to 8 KB; larger ones are not scanned (S-103). Since S-103, no icon argument of such a file is known: each is reported as dynamic. Decided by the owner on 2026-12-21 after CodeRabbit's review. Two kinds remain, observed on S-103: **an icon call with no argument**, and **an icon name without its opening bracket**. Both report nothing. A misplaced quote or an unclosed comment, such as `$x = 'oops; $a->icon($name);`, can hide calls from the tokenizer altogether; that needs a text scan and belongs to [S-112](S-112-text-scan-fallback.md).
+Files with a syntax error up to 8 KB; larger ones are not scanned (S-103). Since S-103, no icon argument of such a file is known: each is reported as dynamic. Decided by the owner on 2026-12-21 after CodeRabbit's review. Some icon calls still report nothing, observed on S-103: calls with no argument, and icon names that lost their bracket or their `->`. A misplaced quote or an unclosed comment can hide calls from the tokenizer altogether; quoted names there are found by the text scan of [S-112](S-112-text-scan-fallback.md), and a dynamic call there, such as in `$x = 'oops; $a->icon($name);`, only by the warning that blocks pruning.
 
 - **Left open with no argument:** `$a->icon(,[`, `$a->icon(;`, `$a->icon(,;`, and `$a->icon(` or `$a->icon(,` at the end of the file. The range before the next bracket or statement holds no argument.
 - **Closed with only commas:** `$a->icon(,);` and `$a->icon(, );`. The empty ranges between the commas are dropped. Found by CodeRabbit's review of S-103 on 2026-12-21.
 - **Closed without arguments:** `$a->icon()$name);`, and an ordinary getter call such as `$a->icon(); )`, which cannot be told apart from it.
 - **No opening bracket after the name:** `$a->icon $name);`, `$a->icon getName());`, `$a->icon Foo::BAR);`, `$a->icon 'home');`, `$a->icon[$name);` and `$a->icon)$name(;`. Only a call with `(` right after the name is read as a call. A name with a known prefix there is still found by the string scan; anything else is lost.
+- **No `->` before the name:** `$a icon($name);`, and a chain whose `->` was lost before `icon($name);`. In a broken file every icon name followed by `(` counts as a call, so `function icon(` gives one usage too many.
 - **Property and constant reads**, such as `$this->icon;`, `"$a->icon$name"` and `self::ICON;`: they cannot be told from a call that lost its bracket.
 
-Proposal: in a broken file, report as dynamic every icon call with no argument, and every icon method name not followed by `(`. A broken file cannot tell a property or constant read, such as `$this->icon;` or `self::ICON`, from a call that lost its bracket, so each such read gives one usage too many as well. That follows the owner's priority, a missed icon being worse than a usage too many, and costs only in files that already get a syntax warning.
+Proposal: in a broken file, report as dynamic every icon call with no argument, every icon method name not followed by `(`, and every icon name followed by `(` without `->`, `?->` or `::` before it, with its argument as for any call. A broken file cannot tell a property or constant read, such as `$this->icon;` or `self::ICON`, from a call that lost its bracket, so each such read gives one usage too many as well. That follows the owner's priority, a missed icon being worse than a usage too many, and costs only in files that already get a syntax warning.
 
-The expression is built from the tokens, from the method name to the end of the range without a closing bracket, so it does not depend on the range, which can be empty:
+A call with an argument keeps its expression, the argument, as S-103 gives it. For the inputs above the expression is built from the tokens, from the method name to the end of the range without a closing bracket, so it does not depend on the range, which can be empty:
 
 - `icon(` for `->icon(;`, `->icon(` at the end of the file, `->icon()$name);` and `->icon(); )`;
 - `icon(,` for `->icon(,[`, `->icon(,;`, `->icon(,` at the end of the file and `->icon(,);`; inner whitespace stays, so `->icon(, );` gives `icon(,` and `->icon( ,);` gives `icon( ,`;
-- the method name alone for a name without `(`: `icon` for `->icon $name);`, `->icon[$name);`, `->icon)$name(;`, `$this->icon;` and `"$a->icon$name"`, and `ICON` for `self::ICON;`.
+- the method name alone for a name without `(`: `icon` for `->icon $name);`, `->icon getName());`, `->icon Foo::BAR);`, `->icon 'home');`, `->icon[$name);`, `->icon)$name(;`, `$this->icon;` and `"$a->icon$name"`, and `ICON` for `self::ICON;`.
 
 This follows the S-103 rule that no argument of a broken file is known. In a valid file `$a->icon()` keeps giving no usage.
 
