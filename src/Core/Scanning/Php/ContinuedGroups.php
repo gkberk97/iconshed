@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Core\Scanning\Php;
+
+/**
+ * Brackets and match expressions whose value a concatenation continues, as in "($a ? 'bi-x' : 'bi-y') . $b": a whole
+ * name inside can be only the start of one. Asked for each token in order, so the file is walked once.
+ */
+final class ContinuedGroups
+{
+    /** A "(" after one of these holds arguments, not a value. */
+    private const BEFORE_ARGUMENTS = [
+        T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_VARIABLE, T_STATIC, T_CLASS, T_MATCH,
+        T_ARRAY, T_LIST, T_ISSET, T_EMPTY, T_EVAL, T_EXIT, T_CONSTANT_ENCAPSED_STRING, T_END_HEREDOC, ')', ']', '}', '"',
+    ];
+
+    /** @var list<array{int, int|null}> The end of each open bracket and the group its values belong to. */
+    private array $open = [];
+
+    /** @var array<int, array{int, int}> First and last token of the groups not taken yet, by their bracket. */
+    private array $groups = [];
+
+    /** @var array<int, int> The "match" by index of the "{" of its arms. */
+    private array $matches = [];
+
+    public function __construct(private readonly PhpTokens $tokens) {}
+
+    /**
+     * @return bool Whether a group starts with the bracket at this token.
+     */
+    public function enter(int $index): bool
+    {
+        $closing = $this->tokens->closingOf($index);
+
+        if ($closing === null) {
+            return false;
+        }
+
+        $outer = $this->groupAround($index);
+
+        if ($this->tokens->is($index, '(') && $this->tokens->is($index - 1, T_MATCH)) {
+            $this->matches[$closing + 1] = $index - 1;
+        }
+
+        $isValue = isset($this->matches[$index]) || $this->isBracketedValue($index);
+        $isGroup = $isValue && $this->tokens->is($closing + 1, '.');
+
+        if ($isGroup) {
+            $this->groups[$index] = [$this->matches[$index] ?? $index, $closing];
+        }
+
+        $this->open[] = [$closing, match (true) {
+            $isGroup => $index,
+            $isValue => $outer,
+            default => null,
+        }];
+
+        return $isGroup;
+    }
+
+    /**
+     * @return array{int, int}|null The group whose value the token can be, with its concatenation. Each group is given
+     *                              once.
+     */
+    public function take(int $index): ?array
+    {
+        $key = $this->groupAround($index);
+        $group = $this->groups[$key ?? -1] ?? null;
+        unset($this->groups[$key ?? -1]);
+
+        // Only looked for here: many groups in one concatenation have the same end.
+        return $group === null ? null : [$group[0], $this->tokens->endOfConcatenation($group[1] + 1)];
+    }
+
+    public function skip(int $index): void
+    {
+        unset($this->groups[$index]);
+    }
+
+    private function groupAround(int $index): ?int
+    {
+        while ($this->open !== [] && $this->open[count($this->open) - 1][0] <= $index) {
+            array_pop($this->open);
+        }
+
+        return $this->open[count($this->open) - 1][1] ?? null;
+    }
+
+    private function isBracketedValue(int $index): bool
+    {
+        // After "::" the name of a method can be a keyword, as in "A::print('bi-x')".
+        return $this->tokens->is($index, '(')
+            && ! $this->tokens->is($index - 1, ...self::BEFORE_ARGUMENTS)
+            && ! $this->tokens->is($index - 2, T_DOUBLE_COLON);
+    }
+}

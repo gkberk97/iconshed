@@ -16,6 +16,8 @@ final readonly class PhpTokens
 {
     private const MAX_CONTINUATION_BYTES = 3;
 
+    private const CONCATENATION_END = [';', ',', ')', ']', '}', '?', ':', T_DOUBLE_ARROW, T_COALESCE, T_CLOSE_TAG];
+
     /** @var list<PhpToken> */
     public array $all;
 
@@ -91,6 +93,11 @@ final readonly class PhpTokens
         }
 
         return null;
+    }
+
+    public function endOfConcatenation(int $start): int
+    {
+        return $this->find($start, $this->count, ...self::CONCATENATION_END) ?? $this->count;
     }
 
     /**

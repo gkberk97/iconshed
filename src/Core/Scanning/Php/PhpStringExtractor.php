@@ -28,8 +28,6 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private const MAX_BROKEN_BYTES = 8 * 1024;
 
-    private const EXPRESSION_END = [';', ',', ')', ']', '}', '?', ':', T_DOUBLE_ARROW, T_COALESCE, T_CLOSE_TAG];
-
     private StringEscapes $escapes;
 
     public function __construct(private KnownPrefixes $prefixes)
@@ -102,6 +100,7 @@ final readonly class PhpStringExtractor implements Extractor
         $reported = [];
         $known = new ExpressionParts($tokens, 0, 0);
         $knownResults = [];
+        $groups = new ContinuedGroups($tokens);
 
         for ($index = 0; $index < $tokens->count; $index++) {
             [$start, $end, $results] = $calls->argumentAt($index) ?? [0, 0, []];
@@ -114,12 +113,20 @@ final readonly class PhpStringExtractor implements Extractor
                 $knownResults = array_flip($results);
             }
 
+            if ($groups->enter($index) && $this->isAccountedFor($index, $reported, $known, $knownResults)) {
+                $groups->skip($index);
+            }
+
             $found = $this->nameOrFragmentAt($tokens, $index);
+            $range = is_string($found) ? $groups->take($index) : null;
 
             if (is_string($found)) {
                 $usages[] = IconUsage::exact($found, $file->path, $this->lineOf($file, $tokens, $index));
             } elseif ($found !== null && ! $this->isAccountedFor($index, $reported, $known, $knownResults)) {
                 $range = [$index, $this->fragmentEnd($tokens, $found)];
+            }
+
+            if ($range !== null) {
                 $usages[] = $this->dynamic($file, $tokens, $index, $range);
                 $reported[] = new ExpressionParts($tokens, ...$range);
             }
@@ -173,7 +180,7 @@ final readonly class PhpStringExtractor implements Extractor
     {
         [$last, $isContinued] = $fragment;
 
-        return $isContinued ? $tokens->find($last + 1, $tokens->count, ...self::EXPRESSION_END) ?? $tokens->count : $last + 1;
+        return $isContinued ? $tokens->endOfConcatenation($last + 1) : $last + 1;
     }
 
     /**
