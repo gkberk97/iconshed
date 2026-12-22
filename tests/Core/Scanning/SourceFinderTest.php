@@ -233,7 +233,7 @@ final class SourceFinderTest extends TestCase
             if ($reads++ === 0) {
                 unlink($this->project->root.'/app/Link0.php');
                 $this->project->link('app/Link1.php', 'app/Link0.php');
-                // symlink() above put Link0 in PHP's cache of resolved paths; links made by another process would not be in it.
+                // symlink() above cached Link1 as resolved while Link0 was missing; links made by another process would not be.
                 clearstatcache(true);
             }
         };
