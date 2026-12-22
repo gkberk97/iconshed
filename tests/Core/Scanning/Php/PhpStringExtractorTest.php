@@ -107,15 +107,22 @@ final class PhpStringExtractorTest extends TestCase
         yield 'ternary in brackets' => ["\$a = (\$b\n? 'bi-a' : 'bi-c') . \$d;", ['2 exact bi-a', "2 dynamic (\$b\n? 'bi-a' : 'bi-c') . \$d", '2 exact bi-c']];
         yield 'match before a concatenation' => ["\$a = match (\$b) { 1 => 'bi-a', default => ('bi-c') } . \$d;", ['1 exact bi-a', "1 dynamic match (\$b) { 1 => 'bi-a', default => ('bi-c') } . \$d", '1 exact bi-c']];
         yield 'match in brackets' => ["\$a = (match (\$b) { 1 => 'bi-a' }) . \$d;", ['1 exact bi-a', "1 dynamic (match (\$b) { 1 => 'bi-a' }) . \$d"]];
-        yield 'match subject' => ["\$a = match ('bi-a') { 1 => 2 } . \$d;", ['1 exact bi-a']];
+        yield 'heredoc in brackets' => ["\$a = (<<<X\nbi-a\nX) . \$b;", ['1 exact bi-a', "1 dynamic (<<<X\nbi-a\nX) . \$b"]];
+        yield 'nowdoc in a match' => ["\$a = match (\$b) { 1 => <<<'X'\nbi-a\nX } . \$d;", ['1 exact bi-a', "1 dynamic match (\$b) { 1 => <<<'X'\nbi-a\nX } . \$d"]];
+        yield 'call in a string in brackets' => ['$a = ("{$f(\'bi-a\')}") . $b;', ['1 exact bi-a']];
+        yield 'match subject' => ["\$a = (match ('bi-a') { 1 => 2 }) . \$d;", ['1 exact bi-a']];
         yield 'brackets before a fragment' => ["\$a = ('bi-a') . 'bi-' . \$b;", ['1 exact bi-a', "1 dynamic ('bi-a') . 'bi-' . \$b"]];
         yield 'brackets inside continued brackets' => ["\$a = (('bi-a') . \$b) . \$c;", ['1 exact bi-a', "1 dynamic ('bi-a') . \$b"]];
         yield 'brackets in an icon call' => ["\$a->icon(('bi-a') . \$b);", ["1 dynamic ('bi-a') . \$b", '1 exact bi-a']];
         yield 'brackets in the condition of a known argument' => ["\$a->icon(('bi-a') . \$b ? 'x' : 'y');", ['1 exact bi-a']];
         yield 'brackets without a concatenation' => ["\$a = ('bi-a'); \$c = \$b . ('bi-a');", ['1 exact bi-a', '1 exact bi-a']];
         yield 'arguments before a concatenation' => [
-            "\$a = svg('bi-a') . A\\svg('bi-a') . \$f('bi-a') . f()('bi-a') . \$f[0]('bi-a') . \$b->{'c'}('bi-a') . A::print('bi-a') . 'f'('bi-a') . isset(\$c['bi-a']) . (svg('bi-a')) . \$d;",
-            array_fill(0, 10, '1 exact bi-a'),
+            "\$a = svg('bi-a') . A\\svg('bi-a') . \$f('bi-a') . f()('bi-a') . \$f[0]('bi-a') . \$b->{'c'}('bi-a') . A::print('bi-a') . 'f'('bi-a') . (svg('bi-a')) . \$d;",
+            array_fill(0, 9, '1 exact bi-a'),
+        ];
+        yield 'arguments of other calls before a concatenation' => [
+            "\$a = \\svg('bi-a') . namespace\\svg('bi-a') . new static('bi-a') . array('bi-a') . empty('bi-a') . isset(\$c['bi-a']) . eval('bi-a') . exit('bi-a') . \"f{\$b}\"('bi-a') . <<<X\nf\nX('bi-a') . \$d;",
+            [...array_fill(0, 9, '1 exact bi-a'), '3 exact bi-a'],
         ];
         yield 'array in continued brackets' => ["\$a = (\$b['bi-a']) . \$c;", ['1 exact bi-a']];
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];

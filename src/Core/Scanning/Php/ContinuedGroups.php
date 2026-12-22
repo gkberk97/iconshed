@@ -12,8 +12,8 @@ final class ContinuedGroups
 {
     /** A "(" after one of these holds arguments, not a value. */
     private const BEFORE_ARGUMENTS = [
-        T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_VARIABLE, T_STATIC, T_CLASS, T_MATCH,
-        T_ARRAY, T_LIST, T_ISSET, T_EMPTY, T_EVAL, T_EXIT, T_CONSTANT_ENCAPSED_STRING, T_END_HEREDOC, ')', ']', '}', '"',
+        T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_VARIABLE, T_STATIC, T_MATCH,
+        T_ARRAY, T_EMPTY, T_EVAL, T_EXIT, T_CONSTANT_ENCAPSED_STRING, T_END_HEREDOC, ')', ']', '}', '"',
     ];
 
     /** @var list<array{int, int|null}> The end of each open bracket and the group its values belong to. */
@@ -34,7 +34,8 @@ final class ContinuedGroups
     {
         $closing = $this->tokens->closingOf($index);
 
-        if ($closing === null) {
+        // A string is itself a value of the brackets around it; the brackets inside it are entered on their own.
+        if ($closing === null || $this->tokens->is($index, '"', T_START_HEREDOC)) {
             return false;
         }
 
