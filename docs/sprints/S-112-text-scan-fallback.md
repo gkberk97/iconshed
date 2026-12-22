@@ -11,9 +11,16 @@ S-103 skips two kinds of files with a warning, because `PhpToken::tokenize` can 
 - **Files above 512 KB.** Their tokens can fill the memory, which PHP cannot catch: a 1.4 MB data file went over a limit of 128 MB. The reader does not read past 512 KB; the limit also applies to the Blade files of S-102.
 - **Files with a syntax error above 8 KB.** The tokenizer takes time that grows with the square of the closing brackets that do not match: 3.3 s for 16 KB of unmatched `)`, and on 512 KB of `(}` over 15 minutes or a crash.
 
-A third kind is read but loses its calls: **a broken file cut open by an unclosed quote or comment**, such as `$x = 'oops; $a->icon('heroicon-o-home');` or `/* oops $a->icon($name);`. The tokenizer returns the rest of the file as one string or comment, so no usage after it is reported, not even a quoted name. Found by the independent review of S-103 on 2026-12-22; added here by the owner on 2026-12-22.
+A third kind is read but loses names: **a broken file with an unclosed or misplaced quote or comment**. Each of these reports nothing today, not even the quoted name:
 
-Proposal: such a file is not skipped but scanned as text for quoted names with a known prefix, as the regular expression of the S-103 prototype did. A broken file whose last token is an unclosed string or comment is scanned the same way from that token on.
+- `$x = 'oops; $a->icon('heroicon-o-home');`: the next quote closes the string, so the name is read as bare words.
+- `$x = 'oops;` + newline + `$a->icon('heroicon-o-home');` + newline + `$c = d';`: every quote is closed, but the wrong ones are paired.
+- `$x = "oops; $a->icon('heroicon-o-home'); $b`: an unclosed interpolated string, split into parts.
+- `/* oops $a->icon('heroicon-o-home');`: an unclosed comment.
+
+Found by the independent review of S-103 on 2026-12-22; added here by the owner on 2026-12-22.
+
+Proposal: such a file is not skipped but scanned as text for quoted names with a known prefix, as the regular expression of the S-103 prototype did. Every broken file the tokenizer reads, up to 8 KB, is also scanned this way as a whole, in addition to its tokens: no token tells reliably where a quote went wrong. A name found by both scans is reported once.
 
 - Names in comments count too. That reports more usages than there are, which is the safe side.
 - A text scan cannot see dynamic calls such as `->icon($x)`. The file therefore keeps a warning, and the commands phase must not prune while such a warning exists (sprint README, "Pruning after an incomplete scan").
@@ -36,14 +43,14 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 
 - A PHP file above 512 KB and a file with a syntax error above 8 KB report their quoted icon names, each with a warning that says dynamic usages were not checked.
 - A Blade file above 512 KB also reports the unquoted names of S-102, such as `<x-heroicon-o-home />`, and a file with Filament enum cases (S-104) reports them, so that the names the design requires are not lost with the file. Added after CodeRabbit's review of S-103 on 2026-12-21.
-- A broken file cut open by an unclosed quote or comment reports the quoted icon names after it, with the same warning.
+- Each of the four inputs of the third kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports no usage, only that warning, since a text scan cannot see a dynamic call.
 - A file above the new upper limit still gets a warning and is not read.
 - Time and peak memory for the largest allowed file are measured and within the design's targets.
-- Results for files the tokenizer reads do not change.
+- Results for files without a syntax error do not change.
 
 ## Tests
 
-Extractor tests for a large file, a broken file above 8 KB and a file above the new upper limit, with names in strings and comments. Reader tests for the new upper limit.
+Extractor tests for a large file, a broken file above 8 KB and a file above the new upper limit, with names in strings and comments, and one for each input of the third kind. Reader tests for the new upper limit.
 
 ## Dependencies
 
