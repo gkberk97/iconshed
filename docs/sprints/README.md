@@ -15,7 +15,7 @@
 | [S-109](S-109-static-analysis.md) | Local static analysis and architecture checks | - | done, PR #6 |
 | [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | done, PR #7 |
 | [S-111](S-111-broken-icon-arguments.md) | Icon arguments in files with a syntax error | S-103 | proposed |
-| [S-112](S-112-text-scan-fallback.md) | Text scan for files the tokenizer cannot read | S-103, S-102 | proposed |
+| [S-112](S-112-text-scan-fallback.md) | Text scan for files the tokenizer cannot read | S-103, S-102, S-104 | proposed |
 | [S-113](S-113-guarded-class-constants.md) | Constants of a class behind a guard | S-103 | proposed |
 | [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | proposed |
 
