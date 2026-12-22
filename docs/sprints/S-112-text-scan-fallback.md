@@ -21,7 +21,18 @@ A third kind is read but loses names: **a broken file with an unclosed or mispla
 
 Found by the independent review of S-103 on 2026-12-22; added here by the owner on 2026-12-22.
 
-Proposal: such a file is not skipped but scanned as text, as the regular expression of the S-103 prototype did. Every broken file the tokenizer reads, up to 8 KB, is also scanned this way as a whole, in addition to its tokens: no token tells reliably where a quote went wrong. The text scan does not pair quotes or look for the ends of heredocs and nowdocs, so that a stray quote, such as the one in `Don't`, or a `<<<` that PHP never reads cannot hide a name. It reads the whole file twice: as written, and with the escapes of double quotes decoded everywhere by the rules of `StringEscapes`, such as `\x68eroicon-o-home` or `heroicon-o-\x68ome`. In each reading it takes every run of text that starts with a known prefix, quoted or not, and ends at the first character an icon name cannot hold, such as `heroicon-o-home` in `'heroicon-o-home, 'label'` above. Every whole name that either reading gives is reported, also when the two give different names, such as `heroicon-o-arrow` and `heroicon-o-arrow-up` for `"heroicon-o-arrow\x2dup"`. A run that is no whole name reports a dynamic usage, such as `'heroicon-o-' . $type`, and so does a whole name followed by `.`, `%`, `{` or `$`, directly or after its closing quote or heredoc marker and any whitespace or comment, such as `'heroicon-o-arrow' . $dir` or `"heroicon-o-arrow{$dir}"`, as in the fragment rules of S-103. A usage from the decoded reading is placed at its offset and line in the file as written. In a broken file, and in every file the tokenizer does not read, the scan also reports every icon name it finds as text by the name rule of `IconCalls::isIconName`, such as `->icon(`, `::prefixIcon (` or `icon $name`, without requiring `->` or `(` and with any whitespace or comment between them, since a usage too many is better than a lost one. A usage both scans find is reported once, as the tokens give it: a text usage is the same as a token usage when both give the same name and the text usage lies within the bytes of the single string token, or heredoc or nowdoc body, the name came from, or when both are dynamic and start at the same call name or at the same string, its quote or `<<<` marker not counted. A text usage found in a string that stays open to the end of the file, such as `tabler-home` in `$x = "heroicon-o-$a; $b->icon('tabler-home');`, is therefore still reported.
+Proposal: such a file is not skipped but scanned as text, as the regular expression of the S-103 prototype did. Every broken file the tokenizer reads, up to 8 KB, is also scanned this way as a whole, in addition to its tokens: no token tells reliably where a quote went wrong. The rules of the text scan:
+
+- **No pairing.** It does not pair quotes or look for the ends of heredocs and nowdocs, so that a stray quote, such as the one in `Don't`, or a `<<<` that PHP never reads cannot hide a name.
+- **Two readings.** It reads the whole file twice: as written, and with the escapes of double quotes decoded everywhere by the rules of `StringEscapes`, such as `\x68eroicon-o-home` or `heroicon-o-\x68ome`. A usage from the decoded reading is placed at its offset and line in the file as written.
+- **Runs.** In each reading it takes every run of text that starts with a known prefix, quoted or not, with no letter or digit before it, and ends at the first character an icon name cannot hold, such as `heroicon-o-home` in `'heroicon-o-home, 'label'` above. A run that is a whole name reports that name, also when the two readings give different names, such as `heroicon-o-arrow` and `heroicon-o-arrow-up` for `"heroicon-o-arrow\x2dup"`. A run that is no whole name reports a dynamic usage, such as `'heroicon-o-' . $type`.
+- **Continued names.** A whole name that is continued reports a dynamic usage instead, as in the fragment rules of S-103. It is continued by `%`, `{` or `$` directly after it, such as `"heroicon-o-arrow{$dir}"`, or by `.` after it, its closing quote or its closing heredoc marker, with any whitespace and comments before the `.`, such as `'heroicon-o-arrow' . $dir`. Any identifier that starts the next line with text, after its indentation, is taken as a closing marker, since the scan does not know which heredoc is open. A `$` on the next line does not continue a name, so that a missing semicolon does not cost it.
+- **Bounded look ahead.** The scan looks for such a continuation in the 200 bytes after the name. If whitespace and comments fill them, it reports both the name and a dynamic usage. Without a bound the time grows with the square of the file size on names that are each followed by an unclosed comment.
+- **Icon calls.** In a broken file, and in every file the tokenizer does not read, the scan also reports every icon name it finds in the file as written by the name rule of `IconCalls::isIconName`, such as `->icon(`, `::prefixIcon (` or `icon $name`, as a dynamic usage, without requiring `->` or `(`, since a usage too many is better than a lost one.
+- **Once per reading.** A usage that both readings give is reported once: they start at the same offset in the file as written, and give the same name or are both dynamic. An escape inside a name can still give a dynamic usage next to the name, such as for `heroicon-o-\x68ome`, whose text as written stops at the escape.
+- **Once per scan.** A usage that the text scan and the tokens both find is reported once, as the tokens give it: a text usage is the same as a token usage when both give the same name and the text usage lies within the bytes of the single string token, or heredoc or nowdoc body, the name came from, or when both are dynamic and start at the same call name or at the same string, its quote or `<<<` marker not counted. A text usage found in a string that stays open to the end of the file, such as `tabler-home` in `$x = "heroicon-o-$a; $b->icon('tabler-home');`, is therefore still reported.
+
+What follows for warnings and limits:
 
 - Every file with a syntax error, and every file the tokenizer does not read, gets a warning of a new `ScanWarning` kind that marks the scan as incomplete, so that the commands phase can refuse to prune (sprint README, "Pruning after an incomplete scan"), whether the tokenizer read the file or not: a call hidden in a string, such as `$x = 'oops; $a->icon($name);`, is seen by neither scan as a call with its argument.
 - Names in comments count too. That reports more usages than there are, which is the safe side.
@@ -39,6 +50,17 @@ Measured on 2026-12-21, i5-13400F, PHP 8.5.4, OPcache off, median of 5 runs, rea
 
 Collecting all matches at once with `preg_match_all` went over 128 MB on the 4 MB icon list, so the matches must be read one at a time. The memory then grows with the number of names found, which the new upper limit must take into account.
 
+The table is from one reading. A prototype of the rules above, with both readings, measured on 2026-12-22 on the same machine and in the same way:
+
+| Input | Time | Peak memory |
+| --- | --- | --- |
+| 4 MB icon list, 220,000 names | 175 ms | 66 MB |
+| 4 MB of `\n` escapes | 273 ms | 10 MB |
+| 4 MB of names with an escaped first letter, 200,000 names | 333 ms | 64 MB |
+| 4 MB of `bi-a/*`, 1,400,000 usages | 887 ms | 355 MB |
+
+The offsets of the decoded reading are found by walking the escapes along with the matches, so no map of them is kept: a list of the positions alone took 32 MB for 4 MB of `\n`. The decoded text itself is a second copy of the file. On the 8,538 PHP files of the 60 projects of S-103, all read as text, the prototype found 4 names without quotes next to 7,555 with quotes, all 4 starting with `tabler-icons`.
+
 Out of scope: the rule for `--prune` itself, which belongs to the commands phase.
 
 ## Acceptance criteria
@@ -55,11 +77,16 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 - A broken file up to 8 KB whose syntax error comes after `<<<'X'`, the line `    heroicon-o-home` and `    X;` reports `heroicon-o-home` once, at the `<<<` line.
 - A 600 KB file reports `heroicon-o-home` for `"\x68eroicon-o-home"`, both `heroicon-o-arrow` and `heroicon-o-arrow-up` for `"heroicon-o-arrow\x2dup"`, and a dynamic usage for `'heroicon-o-arrow'.$dir`.
 - A broken file up to 8 KB with `$x = "heroicon-o-$a; $b->icon('tabler-home');` reports `tabler-home`, and one with `$x = <<<X`, the line `heroicon-o-$a` and `$b->icon($name);` with no closing marker reports two dynamic usages.
+- A 600 KB file with `$i = <<<X`, the line `heroicon-o-arrow` and `X . $dir;` reports a dynamic usage, also with an indented marker and with `\r\n` line breaks. With `X;` instead it reports `heroicon-o-arrow`.
+- A file above 8 KB whose syntax error is the missing semicolon of `$i = 'heroicon-o-home'` above the line `$y = 1;` reports `heroicon-o-home`.
+- A 600 KB file with `$a = "x\n";`, `'heroicon-o-home'` and `'heroicon-o-' . $type` reports the name once and the dynamic usage once.
+- A 600 KB file with `'heroicon-o-home'`, a comment of 300 bytes and `. $x` reports `heroicon-o-home` and a dynamic usage.
+- The time of the text scan grows linearly with the file size for `bi-a/*` repeated.
 - A 600 KB file reports a dynamic usage for `'heroicon-o-arrow' . $dir`, and `heroicon-o-home` for `$y = "heroicon-o-\x68ome";` at its own line after `$a = "x\n\n";` on the line above.
 - `$x = 'oops; $a->icon('heroicon-o-' . $type);` reports a dynamic usage.
 - Each input of the third kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports a dynamic usage for the call found as text, and the warning that blocks pruning.
 - A file above the new upper limit still gets a warning and is not read.
-- Time and peak memory for the largest allowed file are measured and within the design's targets.
+- Time and peak memory for the largest allowed file are measured with both readings, at least for an icon list, for escapes only, for names with escapes and for `bi-a/*` repeated, and are within the design's targets.
 - Results for files without a syntax error, up to 512 KB, do not change.
 
 ## Tests
