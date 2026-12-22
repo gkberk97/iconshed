@@ -250,13 +250,17 @@ final class SourceFinderTest extends TestCase
         // Windows paths ignore case, so the root and a link's target can name the same drive as "c:" and "C:".
         $root = $this->project->root;
         $otherCase = $root[0] === strtoupper($root[0]) ? lcfirst($root) : ucfirst($root);
+        $this->assertNotSame($root, $otherCase, 'The temporary directory starts with a drive letter.');
         $this->project->write('app/Menu.php');
         $this->assertTrue(symlink($root.'\\app\\Menu.php', $root.'\\app\\Linked.php'));
+        $this->assertTrue(symlink($otherCase.'\\app\\Menu.php', $root.'\\app\\Other.php'));
 
-        $found = (new SourceFinder)->find($otherCase, ['app']);
+        foreach ([$root, $otherCase] as $projectRoot) {
+            $found = (new SourceFinder)->find($projectRoot, ['app']);
 
-        $this->assertSame(['app/Linked.php', 'app/Menu.php'], $found->files);
-        $this->assertSame([], $found->warnings);
+            $this->assertSame(['app/Linked.php', 'app/Menu.php', 'app/Other.php'], $found->files);
+            $this->assertSame([], $found->warnings);
+        }
     }
 
     /**
