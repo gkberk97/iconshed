@@ -21,8 +21,9 @@ A third kind is read but loses names: **a broken file with an unclosed or mispla
 
 Found by the independent review of S-103 on 2026-12-22; added here by the owner on 2026-12-22.
 
-Proposal: such a file is not skipped but scanned as text for quoted names with a known prefix, as the regular expression of the S-103 prototype did. Every broken file the tokenizer reads, up to 8 KB, is also scanned this way as a whole, in addition to its tokens: no token tells reliably where a quote went wrong. A name found by both scans is reported once. In a broken file the scan also takes a name with a quote on one side only, or none, such as `heroicon-o-home,` above: a usage too many is better than a lost one.
+Proposal: such a file is not skipped but scanned as text for quoted names with a known prefix, as the regular expression of the S-103 prototype did. Every broken file the tokenizer reads, up to 8 KB, is also scanned this way as a whole, in addition to its tokens: no token tells reliably where a quote went wrong. A name found by both scans is reported once. In a broken file the scan also takes a name with a quote on one side only, or none, such as `heroicon-o-home,` above, and reports as dynamic quoted text that starts with a known prefix but is no whole name, following the fragment rules of S-103, such as `'heroicon-o-' . $type`, and every icon call it finds as text, such as `->icon(`, since a usage too many is better than a lost one.
 
+- Every file with a syntax error keeps the warning that blocks pruning (sprint README, "Pruning after an incomplete scan"), whether the tokenizer read it or not: a call hidden in a string, such as `$x = 'oops; $a->icon($name);`, is seen by neither scan as a call with its argument.
 - Names in comments count too. That reports more usages than there are, which is the safe side.
 - A text scan cannot see dynamic calls such as `->icon($x)`. The file therefore keeps a warning, and the commands phase must not prune while such a warning exists (sprint README, "Pruning after an incomplete scan").
 - The reader reads larger files up to a new upper limit, which the card sets from measurements.
@@ -44,7 +45,8 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 
 - A PHP file above 512 KB and a file with a syntax error above 8 KB report their quoted icon names, each with a warning that says dynamic usages were not checked.
 - A Blade file above 512 KB also reports the unquoted names of S-102, such as `<x-heroicon-o-home />`, and a file with Filament enum cases (S-104) reports them, so that the names the design requires are not lost with the file. Added after CodeRabbit's review of S-103 on 2026-12-21.
-- Each input of the third kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports no usage, only that warning, since a text scan cannot see a dynamic call.
+- `$x = 'oops; $a->icon('heroicon-o-' . $type);` reports a dynamic usage.
+- Each input of the third kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports a dynamic usage for the call found as text, and the warning that blocks pruning.
 - A file above the new upper limit still gets a warning and is not read.
 - Time and peak memory for the largest allowed file are measured and within the design's targets.
 - Results for files without a syntax error, up to 512 KB, do not change.
