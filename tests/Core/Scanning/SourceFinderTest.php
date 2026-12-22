@@ -249,8 +249,12 @@ final class SourceFinderTest extends TestCase
     {
         // Windows paths ignore case, so the root and a link's target can name the same drive as "c:" and "C:".
         $root = $this->project->root;
+
+        if (preg_match('/^[A-Za-z]:/', $root) !== 1) {
+            $this->markTestSkipped("The temporary directory {$root} has no drive letter.");
+        }
+
         $otherCase = $root[0] === strtoupper($root[0]) ? lcfirst($root) : ucfirst($root);
-        $this->assertNotSame($root, $otherCase, 'The temporary directory starts with a drive letter.');
         $this->project->write('app/Menu.php');
         $this->assertTrue(symlink($root.'\\app\\Menu.php', $root.'\\app\\Linked.php'));
         $this->assertTrue(symlink($otherCase.'\\app\\Menu.php', $root.'\\app\\Other.php'));
