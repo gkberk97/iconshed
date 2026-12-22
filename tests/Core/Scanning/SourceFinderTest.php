@@ -258,8 +258,8 @@ final class SourceFinderTest extends TestCase
         foreach ([$root, $otherCase] as $projectRoot) {
             $found = (new SourceFinder)->find($projectRoot, ['app']);
 
-            $this->assertSame(['app/Linked.php', 'app/Menu.php', 'app/Other.php'], $found->files);
-            $this->assertSame([], $found->warnings);
+            $this->assertSame(['app/Linked.php', 'app/Menu.php', 'app/Other.php'], $found->files, $projectRoot);
+            $this->assertSame([], $found->warnings, $projectRoot);
         }
     }
 
