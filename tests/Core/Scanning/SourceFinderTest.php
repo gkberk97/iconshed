@@ -244,6 +244,21 @@ final class SourceFinderTest extends TestCase
         $this->assertSame(['app/Outside.php'], $this->warnedFiles($found));
     }
 
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function test_takes_a_drive_letter_in_either_case_as_the_same_drive(): void
+    {
+        // Windows paths ignore case, so the root and a link's target can name the same drive as "c:" and "C:".
+        $root = $this->project->root;
+        $otherCase = $root[0] === strtoupper($root[0]) ? lcfirst($root) : ucfirst($root);
+        $this->project->write('app/Menu.php');
+        $this->assertTrue(symlink($root.'\\app\\Menu.php', $root.'\\app\\Linked.php'));
+
+        $found = (new SourceFinder)->find($otherCase, ['app']);
+
+        $this->assertSame(['app/Linked.php', 'app/Menu.php'], $found->files);
+        $this->assertSame([], $found->warnings);
+    }
+
     /**
      * Windows resolves a relative target against the working directory, not against the link.
      */
