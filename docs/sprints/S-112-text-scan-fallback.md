@@ -25,7 +25,7 @@ Proposal: such a file is not skipped but scanned as text for quoted names with a
 
 - Every file with a syntax error keeps the warning that blocks pruning (sprint README, "Pruning after an incomplete scan"), whether the tokenizer read it or not: a call hidden in a string, such as `$x = 'oops; $a->icon($name);`, is seen by neither scan as a call with its argument.
 - Names in comments count too. That reports more usages than there are, which is the safe side.
-- A text scan cannot see dynamic calls such as `->icon($x)`. The file therefore keeps a warning, and the commands phase must not prune while such a warning exists (sprint README, "Pruning after an incomplete scan").
+- A text scan cannot tell what a call such as `->icon($x)` passes. The file therefore keeps a warning, and the commands phase must not prune while such a warning exists (sprint README, "Pruning after an incomplete scan").
 - The reader reads larger files up to a new upper limit, which the card sets from measurements.
 - Blade files above the limit get the same treatment, so this card follows S-102.
 
