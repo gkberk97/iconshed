@@ -221,6 +221,31 @@ final class SourceFinderTest extends TestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
+    public function test_stops_following_links_that_become_a_loop_while_they_are_resolved(): void
+    {
+        // A chain longer than the system allows is not a file, so only a loop made after the file was seen reaches
+        // the bound of 40 links.
+        $this->project->write('app/Menu.php');
+        $this->project->link('app/Menu.php', 'app/Link0.php');
+        $this->project->link('app/Link0.php', 'app/Link1.php');
+        $reads = 0;
+        $makeLoop = function () use (&$reads): void {
+            if ($reads++ === 0) {
+                unlink($this->project->root.'/app/Link0.php');
+                $this->project->link('app/Link1.php', 'app/Link0.php');
+                // PHP remembers resolved paths; a change by another process would not be in its cache.
+                clearstatcache(true);
+            }
+        };
+
+        $found = (new SourceFinder($makeLoop))->find($this->project->root, ['app/Link1.php']);
+
+        $this->assertSame([], $found->files);
+        $this->assertSame(['app/Link1.php'], $this->warnedFiles($found));
+        $this->assertSame(40, $reads);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
     public function test_reads_a_link_target_as_a_linux_path(): void
     {
         // "C:" starts a path only on Windows; elsewhere it is part of a file name.
