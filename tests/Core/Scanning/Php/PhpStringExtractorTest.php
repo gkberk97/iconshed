@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Iconshed\Tests\Core\Scanning\Php;
 
 use ErrorException;
+use Iconshed\Core\Scanning\ExtractionResult;
 use Iconshed\Core\Scanning\IconUsage;
 use Iconshed\Core\Scanning\KnownPrefixes;
+use Iconshed\Core\Scanning\MemoryBudget;
 use Iconshed\Core\Scanning\Php\PhpStringExtractor;
 use Iconshed\Core\Scanning\SourceFile;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -181,6 +183,22 @@ final class PhpStringExtractorTest extends TestCase
 
         $this->assertSame(['bi-house', 'bi-x'], array_map(static fn (IconUsage $usage): ?string => $usage->name, $result->usages));
         $this->assertCount(1, $result->warnings);
+    }
+
+    public function test_does_not_scan_a_file_that_could_fill_the_memory(): void
+    {
+        $code = '<?php '.str_repeat('[];', 30_000)."'bi-x';";
+        $needed = strlen($code) * 210;
+        $prefixes = new KnownPrefixes(['bi']);
+        $file = new SourceFile('app/a.php', $code);
+
+        $result = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage() + $needed - 1_000_000)))->extract($file);
+        $enough = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage() + $needed + 1_000_000)))->extract($file);
+
+        $this->assertSame([], $result->usages);
+        $this->assertCount(1, $result->warnings);
+        $this->assertStringContainsString('memory_limit', $result->warnings[0]->message);
+        $this->assertEquals(new ExtractionResult([IconUsage::exact('bi-x', 'app/a.php', 1)], []), $enough);
     }
 
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void

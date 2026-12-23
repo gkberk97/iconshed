@@ -9,6 +9,7 @@ use Iconshed\Core\Scanning\ExtractionResult;
 use Iconshed\Core\Scanning\Extractor;
 use Iconshed\Core\Scanning\IconUsage;
 use Iconshed\Core\Scanning\KnownPrefixes;
+use Iconshed\Core\Scanning\MemoryBudget;
 use Iconshed\Core\Scanning\ScanWarning;
 use Iconshed\Core\Scanning\SourceFile;
 use PhpToken;
@@ -28,7 +29,10 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private const MAX_BROKEN_BYTES = 8 * 1024;
 
-    public function __construct(private KnownPrefixes $prefixes) {}
+    /** Memory for each byte of a file. The densest shapes measured, "[];" and "{}" repeated, took 208 (see S-103). */
+    private const MEMORY_BYTES_PER_BYTE = 210;
+
+    public function __construct(private KnownPrefixes $prefixes, private MemoryBudget $memory = new MemoryBudget) {}
 
     public function supports(string $path): bool
     {
@@ -41,6 +45,13 @@ final readonly class PhpStringExtractor implements Extractor
             return new ExtractionResult([], [new ScanWarning(
                 $file->path,
                 sprintf('The file is larger than %d KB and was not scanned for icons in PHP strings. Split it, or check its icons by hand.', intdiv(SourceFile::MAX_BYTES, 1024)),
+            )]);
+        }
+
+        if (! $this->memory->hasRoomFor(strlen($file->contents) * self::MEMORY_BYTES_PER_BYTE)) {
+            return new ExtractionResult([], [new ScanWarning(
+                $file->path,
+                'The file could need more memory than PHP has left and was not scanned for icons in PHP strings. Raise "memory_limit", or check its icons by hand.',
             )]);
         }
 
