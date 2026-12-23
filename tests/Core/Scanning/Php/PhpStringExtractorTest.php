@@ -189,6 +189,8 @@ final class PhpStringExtractorTest extends TestCase
     {
         $prefixes = new KnownPrefixes(['bi']);
         $file = new SourceFile('app/a.php', '<?php '.str_repeat('[];', 30_000)."'bi-x';");
+        // Blocks an earlier test left behind would be given back in between and make room.
+        gc_mem_caches();
 
         $result = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage(true) + 20_000_000)))->extract($file);
         $enough = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage(true) + 50_000_000)))->extract($file);

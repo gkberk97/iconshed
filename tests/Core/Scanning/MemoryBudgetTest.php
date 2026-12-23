@@ -11,6 +11,8 @@ final class MemoryBudgetTest extends TestCase
 {
     public function test_counts_the_memory_already_in_use(): void
     {
+        // Blocks an earlier test left behind would be given back in between and make room.
+        gc_mem_caches();
         $budget = new MemoryBudget(memory_get_usage(true) + 20_000_000);
 
         $this->assertTrue($budget->hasRoomFor(9_000_000));
