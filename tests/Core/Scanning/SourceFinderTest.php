@@ -273,6 +273,22 @@ final class SourceFinderTest extends TestCase
         $this->assertStringContainsString('changed during the scan', $found->warnings[0]->message);
     }
 
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_lists_a_link_whose_target_is_back_at_the_second_look(): void
+    {
+        $this->project->write('app/Menu.php');
+        $this->project->link('app/Menu.php', 'app/Linked.php');
+        $target = $this->project->root.'/app/Menu.php';
+        $toggle = static function () use ($target): void {
+            is_file($target) ? rename($target, $target.'.gone') : rename($target.'.gone', $target);
+        };
+
+        $found = (new SourceFinder($toggle))->find($this->project->root, ['app/Linked.php']);
+
+        $this->assertSame(['app/Linked.php'], $found->files);
+        $this->assertSame([], $found->warnings);
+    }
+
     /**
      * @return iterable<string, array{string, string, bool}>
      */

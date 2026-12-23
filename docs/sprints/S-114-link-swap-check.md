@@ -21,7 +21,7 @@ Each pass of the check ends in one of four results:
 - **Pass:** every step above holds. The contents are read.
 - **Outside:** R, or the second `realpath`, lies outside the freshly resolved project root.
 - **Not regular:** the handle is not a regular file, or R is inside but neither a regular file nor a link.
-- **Change:** anything else: the device or inode differs, R is a link, or a `realpath` or `lstat`, of the path or of the root, fails for any reason. A failure cannot tell a saved, renamed, deleted or checked-out file from a lost permission or a link loop, but nothing is read in any of them. This takes precedence over the rule of `SourceFinder` that a link which cannot be resolved counts as outside.
+- **Change:** anything else: the device or inode differs, R is a link, or a `realpath` or `lstat`, of the path or of the root, fails for any reason. A failure cannot tell a saved, renamed, deleted or checked-out file from a lost permission or a link loop, but nothing is read in any of them. `SourceFinder` judges a path it cannot resolve in the same way, except that it takes a link loop for a link to outside.
 
 A first pass that does not end in Pass, Outside included, gets one retry: close the handle, open the file again and run a second pass with the same rules, from the `fstat` of the new handle on. A harmless change during the scan, such as an atomic save, a tracked link made by `git checkout`, or a deploy that repoints the root's `current` link between two calls, then reads correctly; a lasting swap to outside is still outside. The second pass decides:
 
