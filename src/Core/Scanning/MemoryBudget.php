@@ -13,15 +13,18 @@ final readonly class MemoryBudget
     private const RESERVE_BYTES = 8 * 1024 * 1024;
 
     /**
-     * @param  int|null  $limitBytes  Not positive for no limit; null for the "memory_limit" of PHP, which can change.
+     * @param  int|null  $limitBytes  A limit below the "memory_limit" of PHP. That one always counts too, as it is when
+     *                                asked, since PHP stops the run at it whatever is allowed here.
      */
     public function __construct(private ?int $limitBytes = null) {}
 
     public function hasRoomFor(int $bytes): bool
     {
-        $limit = $this->limitBytes ?? ini_parse_quantity(ini_get('memory_limit'));
+        // Not positive means no limit.
+        $limits = array_filter([$this->limitBytes ?? 0, ini_parse_quantity(ini_get('memory_limit'))], static fn (int $limit): bool => $limit > 0);
+        $limit = $limits === [] ? null : min($limits);
 
-        if ($limit <= 0 || $this->fits($bytes, $limit)) {
+        if ($limit === null || $this->fits($bytes, $limit)) {
             return true;
         }
 

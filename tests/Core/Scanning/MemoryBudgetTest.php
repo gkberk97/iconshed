@@ -28,9 +28,20 @@ final class MemoryBudgetTest extends TestCase
         $this->assertTrue($budget->hasRoomFor(15_000_000));
     }
 
-    public function test_has_room_without_a_limit(): void
+    public function test_a_limit_of_its_own_never_loosens_the_one_of_php(): void
     {
-        $this->assertTrue((new MemoryBudget(-1))->hasRoomFor(PHP_INT_MAX));
+        $previous = ini_get('memory_limit');
+
+        try {
+            ini_set('memory_limit', '1G');
+            $this->assertFalse((new MemoryBudget(PHP_INT_MAX))->hasRoomFor(1_100_000_000));
+            $this->assertTrue((new MemoryBudget(PHP_INT_MAX))->hasRoomFor(500_000_000));
+            // Not positive means no limit of its own, as in "memory_limit".
+            $this->assertFalse((new MemoryBudget(-1))->hasRoomFor(1_100_000_000));
+            $this->assertTrue((new MemoryBudget(-1))->hasRoomFor(500_000_000));
+        } finally {
+            ini_set('memory_limit', $previous);
+        }
     }
 
     public function test_takes_the_limit_of_php_as_it_is_now(): void
