@@ -244,6 +244,16 @@ final class FilesystemSourceReaderTest extends TestCase
         }
     }
 
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_an_error_while_reading_gives_a_warning(): void
+    {
+        // The memory of the process: a regular file whose first page cannot be read. PHP gives "" for it, not false.
+        $result = (new FilesystemSourceReader)->read('/proc/self', 'mem');
+
+        $this->assertInstanceOf(ScanWarning::class, $result);
+        $this->assertStringContainsString('could not be read', $result->message);
+    }
+
     public function test_a_failure_does_not_reach_an_error_handler(): void
     {
         set_error_handler(static function (int $level, string $message): never {

@@ -164,8 +164,20 @@ final readonly class FilesystemSourceReader implements SourceReader
         // read that stops early would look like a whole file.
         stream_set_blocking($handle, true);
 
-        // One byte more shows a file that is too large.
-        return stream_get_contents($handle, SourceFile::MAX_BYTES + 1);
+        $hasFailed = false;
+        // After an error in the middle PHP gives what it has read so far, even "", and only a warning tells.
+        set_error_handler(static function () use (&$hasFailed): bool {
+            return $hasFailed = true;
+        });
+
+        try {
+            // One byte more shows a file that is too large.
+            $contents = stream_get_contents($handle, SourceFile::MAX_BYTES + 1);
+        } finally {
+            restore_error_handler();
+        }
+
+        return $hasFailed ? false : $contents;
     }
 
     private function sourceFile(string $path, string|false $contents): SourceFile|ScanWarning
