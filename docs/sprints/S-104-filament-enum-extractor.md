@@ -5,12 +5,13 @@
 ## Scope
 
 - Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`.
-- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. If the name cannot be resolved for sure, as after an import that a syntax error cuts short, every `Name::Member`, `Name::from(`, `Name::tryFrom(` and `Name::{` whose class is not resolved gives a dynamic usage, whatever the class is called: it can be an alias, and the case can be newer than the enum data. When [S-112](S-112-text-scan-fallback.md) is built, its text scan gives the icon names for a known case at the same place, and they replace the dynamic usage; two dynamic usages for the same `::` count once.
-- A member of the enum that the data does not know, such as a case of a newer Filament, gives a dynamic usage and a warning, so that it cannot be pruned unnoticed. The forms include:
+- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. The forms include:
   - an import of the enum or of a namespace above it, each also with an alias or in a group, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`;
   - the fully qualified name, and the same name without the leading `\` in a file without a namespace, which is every Blade view;
   - a name relative to the namespace of the file, with or without `namespace\`;
   - each of these in a file with several namespaces.
+- What follows the `::` of the enum decides the result: a known case gives its icon names, `class` gives nothing, and everything else, such as `from(`, `tryFrom(`, `cases()` and `{$x}`, gives a dynamic usage. A name without a `(` that the enum data does not know, such as a case of a newer Filament, gives a warning too.
+- In a file with a syntax error an import can be cut short or swallowed by a string, so there every `::` that does not follow the enum and is not followed by `class` gives a dynamic usage, whatever stands before it: it can be an alias of the enum. That is usages too many, only in broken files, as with the arguments in S-103. When [S-112](S-112-text-scan-fallback.md) is built, the names its text scan gives for the same `::` replace the dynamic usage.
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
@@ -36,8 +37,8 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 - Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition; so does each form the tests of S-103 list as known.
 - In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
 - An unknown case of the enum gives a dynamic usage and a warning with file and line, not a crash.
-- A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage; so do `H::from($x)` and `H::NoSuchCase` there.
-- `Heroicon::from($x)`, `Heroicon::tryFrom($x)` and `Heroicon::{$x}` are reported as dynamic.
+- A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage; so do `H::from($x)` and `H::NoSuchCase` there, and `H::class` gives none.
+- `Heroicon::from($x)`, `Heroicon::tryFrom($x)`, `Heroicon::cases()` and `Heroicon::{$x}` are reported as dynamic, without a warning; `Heroicon::class` is not reported.
 
 ## Tests
 
