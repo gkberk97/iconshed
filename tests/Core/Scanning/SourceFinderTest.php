@@ -122,7 +122,7 @@ final class SourceFinderTest extends TestCase
         $found = $this->findWithMode('app/Models', 0o000);
 
         $this->assertSame(['app/Menu.php'], $found->files);
-        $this->assertSame(['app/Models'], $this->warnedFiles($found));
+        $this->assertEquals([new ScanWarning('app/Models', 'The directory could not be read and was skipped. Check its permissions, or run the scan again if it changed meanwhile.')], $found->warnings);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -285,10 +285,11 @@ final class SourceFinderTest extends TestCase
         };
 
         $found = (new SourceFinder($removeTarget))->find($this->project->root, ['app/Linked.php']);
-        $whileGone = (new FilesystemSourceReader)->read($this->project->root, $found->files[0] ?? '');
+        $whileGone = (new FilesystemSourceReader)->read($this->project->root, 'app/Linked.php');
         rename($target.'.gone', $target);
-        $whenBack = (new FilesystemSourceReader)->read($this->project->root, $found->files[0] ?? '');
+        $whenBack = (new FilesystemSourceReader)->read($this->project->root, 'app/Linked.php');
 
+        $this->assertSame(['app/Linked.php'], $found->files);
         $this->assertSame([], $found->warnings);
         $this->assertInstanceOf(ScanWarning::class, $whileGone);
         $this->assertStringContainsString('run the scan again', $whileGone->message);
