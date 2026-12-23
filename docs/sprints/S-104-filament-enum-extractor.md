@@ -5,7 +5,7 @@
 ## Scope
 
 - Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`.
-- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. If the name cannot be resolved for sure, as after an import that a syntax error cuts short, any class name followed by `::` and the name of a case of the enum is reported as dynamic, as in [S-112](S-112-text-scan-fallback.md), so that an alias is not lost. The forms include:
+- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. If the name cannot be resolved for sure, as after an import that a syntax error cuts short, a dynamic usage is reported for any class name followed by `::` and the name of a case, `from(`, `tryFrom(` or `{`, so that an alias is not lost, and for any name that ends in `Heroicon` followed by `::`, so that a case newer than the enum data is not lost. When [S-112](S-112-text-scan-fallback.md) is built, its text scan gives the icon names for a known case at the same place, and they replace the dynamic usage. The forms include:
   - an import of the enum or of a namespace above it, each also with an alias or in a group, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`;
   - the fully qualified name, and the same name without the leading `\` in a file without a namespace, which is every Blade view;
   - a name relative to the namespace of the file, with or without `namespace\`;
@@ -35,7 +35,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 - Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition; so does each form the tests of S-103 list as known.
 - In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
 - An unknown case is a warning with file and line, not a crash.
-- A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage.
+- A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage; so do `H::from($x)` and `Heroicon::NoSuchCase` there.
 - `Heroicon::from($x)` and `Heroicon::{$x}` are reported as dynamic.
 
 ## Tests
