@@ -330,12 +330,14 @@ final class PhpStringExtractorTest extends TestCase
 
         try {
             $usages = $this->usages('$a->{"ic\x6fn"}($c); $a = ["bi-\x78", "bi-\x78".$b, "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
+            $laterParts = $this->usages('$a->{"{$b}ic\x6fn"}($c); $a->{<<<X'."\n{\$b}ic\\x6fn\nX}(\$d);");
         } finally {
             ini_set('pcre.jit', (string) $previousJit);
             ini_set('pcre.backtrack_limit', (string) $previousLimit);
         }
 
         $this->assertSame(['1 dynamic $c', '1 dynamic "ic\x6fn"', '1 dynamic "bi-\x78"', '1 dynamic "bi-\x78".$b', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
+        $this->assertSame(['1 dynamic $c', '1 dynamic $d'], $laterParts);
     }
 
     private function extractor(): PhpStringExtractor
