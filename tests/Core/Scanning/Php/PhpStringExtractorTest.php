@@ -201,6 +201,22 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertEquals(new ExtractionResult([IconUsage::exact('bi-x', 'app/a.php', 1)], []), $enough);
     }
 
+    public function test_scans_a_large_list_of_names_that_fits_into_the_memory_left(): void
+    {
+        $file = new SourceFile('app/a.php', "<?php enum A: string {\n".implode('', array_map(
+            static fn (int $number): string => "    case AlignBoxCenterFilled{$number} = 'bi-align-box-center-filled-{$number}';\n",
+            range(1, 1_500),
+        )).'}');
+        gc_mem_caches();
+        // Less than 300 bytes for each byte of the file, but enough for each of its words and signs.
+        $budget = new MemoryBudget(memory_get_usage(true) + 8 * 1024 * 1024 + strlen($file->contents) * 200);
+
+        $result = (new PhpStringExtractor(new KnownPrefixes(['bi']), $budget))->extract($file);
+
+        $this->assertSame([], $result->warnings);
+        $this->assertCount(1_500, $result->usages);
+    }
+
     /**
      * Just above a power of two PHP doubles its arrays, so these sizes need the most memory for each byte.
      */
@@ -211,21 +227,27 @@ final class PhpStringExtractorTest extends TestCase
         file_put_contents($script, <<<'PHP'
             <?php
             require $argv[1];
-            $file = new Iconshed\Core\Scanning\SourceFile('a.php', '<?php '.str_repeat('{}', (int) $argv[2]));
+            $file = new Iconshed\Core\Scanning\SourceFile('a.php', '<?php '.str_repeat($argv[3], (int) $argv[2]));
             $result = (new Iconshed\Core\Scanning\Php\PhpStringExtractor(new Iconshed\Core\Scanning\KnownPrefixes(['bi'])))->extract($file);
             echo $result->warnings === [] ? 'scanned' : 'skipped';
             PHP);
         $outcomes = [];
 
-        foreach ([['12M', 8_200], ['14M', 8_200], ['24M', 8_200], ['20M', 32_800], ['24M', 32_800], ['28M', 32_800], ['48M', 32_800], ['72M', 131_100]] as [$limit, $count]) {
+        $runs = [
+            ['12M', 8_200, '{}'], ['14M', 8_200, '{}'], ['24M', 8_200, '{}'], ['20M', 32_800, '{}'], ['24M', 32_800, '{}'], ['28M', 32_800, '{}'], ['48M', 32_800, '{}'], ['72M', 131_100, '{}'],
+            // Two signs for three bytes, so only the count of them shows that the second one fits.
+            ['24M', 32_800, 'ab;'], ['36M', 32_800, 'ab;'],
+        ];
+
+        foreach ($runs as [$limit, $count, $code]) {
             $output = [];
-            exec(sprintf('%s -d memory_limit=%s %s %s %d 2>&1', escapeshellarg(PHP_BINARY), $limit, escapeshellarg($script), escapeshellarg(dirname(__DIR__, 4).'/vendor/autoload.php'), $count), $output);
+            exec(sprintf('%s -d memory_limit=%s %s %s %d %s 2>&1', escapeshellarg(PHP_BINARY), $limit, escapeshellarg($script), escapeshellarg(dirname(__DIR__, 4).'/vendor/autoload.php'), $count, escapeshellarg($code)), $output);
             $outcomes[] = "{$limit} ".implode(' ', $output);
         }
 
         unlink($script);
 
-        $this->assertSame(['12M skipped', '14M skipped', '24M scanned', '20M skipped', '24M skipped', '28M skipped', '48M scanned', '72M skipped'], $outcomes);
+        $this->assertSame(['12M skipped', '14M skipped', '24M scanned', '20M skipped', '24M skipped', '28M skipped', '48M scanned', '72M skipped', '24M skipped', '36M scanned'], $outcomes);
     }
 
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void

@@ -29,8 +29,14 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private const MAX_BROKEN_BYTES = 8 * 1024;
 
-    /** Memory for each byte of a file. The densest shape measured, "{}" repeated, took up to 288 at 256 KB (see S-103). */
-    private const MEMORY_BYTES_PER_BYTE = 300;
+    /** Memory for each token. The worst shape measured, "{}" repeated, took up to 288 at 256 KB (see S-103). */
+    private const MEMORY_BYTES_PER_TOKEN = 300;
+
+    /**
+     * Matches at least once in each token: a word without digits, a number, a space or one other byte. In a string or
+     * a comment it matches more often than needed.
+     */
+    private const TOKEN_PARTS = '/[A-Za-z_]++|[0-9]++|[ \n\r\t]++|[^A-Za-z0-9_ \n\r\t]/';
 
     public function __construct(private KnownPrefixes $prefixes, private MemoryBudget $memory = new MemoryBudget) {}
 
@@ -48,7 +54,7 @@ final readonly class PhpStringExtractor implements Extractor
             )]);
         }
 
-        if (! $this->memory->hasRoomFor(strlen($file->contents) * self::MEMORY_BYTES_PER_BYTE)) {
+        if (! $this->hasRoomForTokens($file->contents)) {
             return new ExtractionResult([], [new ScanWarning(
                 $file->path,
                 'The file could need more memory than PHP has left and was not scanned for icons in PHP strings. Raise "memory_limit", or check its icons by hand.',
@@ -74,6 +80,20 @@ final readonly class PhpStringExtractor implements Extractor
             "The file has a syntax error; it was scanned, but check its icons. {$error->getMessage()}",
             $error->getLine(),
         )]);
+    }
+
+    /**
+     * No file has more tokens than bytes, which is enough to know for most files. The parts are counted only for others.
+     */
+    private function hasRoomForTokens(string $contents): bool
+    {
+        if ($this->memory->hasRoomFor(strlen($contents) * self::MEMORY_BYTES_PER_TOKEN)) {
+            return true;
+        }
+
+        $count = preg_match_all(self::TOKEN_PARTS, $contents);
+
+        return $count !== false && $this->memory->hasRoomFor($count * self::MEMORY_BYTES_PER_TOKEN);
     }
 
     private function findSyntaxError(string $contents): ?CompileError
