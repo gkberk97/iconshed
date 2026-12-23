@@ -10,7 +10,7 @@ S-103 skips three kinds of files with a warning, because `PhpToken::tokenize` ca
 
 - **Files above 512 KB.** Their tokens can fill the memory, which PHP cannot catch: a 1.4 MB data file went over a limit of 128 MB. The reader does not read past 512 KB; the limit also applies to the Blade files of S-102.
 - **Files with a syntax error above 8 KB.** The tokenizer takes time that grows with the square of the closing brackets that do not match: 3.3 s for 16 KB of unmatched `)`, and on 512 KB of `(}` over 15 minutes or a crash.
-- **Files up to 512 KB whose tokens may not fit into the memory left.** S-103 estimates it before it reads the tokens. The text scan needs far less memory, but it has to stay within `memory_limit` too; a file that does not fit even so keeps the warning.
+- **Files up to 512 KB whose tokens may not fit into the memory left.** S-103 estimates it before it reads the tokens. The text scan makes no tokens, but it has to stay within `memory_limit` too: before it reads a file of any of these kinds it checks the memory left, and a file that does not fit even so is not scanned and keeps the warning. How much it needs for each byte is to be measured.
 
 A fourth kind is read but loses names: **a broken file with an unclosed or misplaced quote or comment**. Each of these reports nothing today, not even the quoted name:
 
@@ -100,7 +100,8 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 - Each input of the fourth kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports a dynamic usage for the call found as text, and the warning that blocks pruning.
 - A file above the new upper limit still gets a warning and is not read.
 - Time and peak memory for the largest allowed file are measured with both readings, at least for an icon list, for escapes only, for names with escapes for `bi-a/*` repeated, for icon calls, `svg(` and the start of a library component repeated, and for line breaks only with one name, whose list of line starts takes memory, and are within the design's targets.
-- A valid file below 512 KB that S-103 skips for memory reports its quoted names, such as `heroicon-o-home`, with the warning that blocks pruning.
+- A file up to 512 KB that S-103 skips for memory, with or without a syntax error, reports its quoted names, such as `heroicon-o-home`, with the warning that blocks pruning, if the text scan fits into the memory left.
+- A file of any kind in the scope for which the text scan does not fit into the memory left gives a warning and does not stop the run, checked with a real `memory_limit` in a process of its own.
 - Results for files without a syntax error, up to 512 KB, that S-103 scans do not change.
 
 ## Tests
