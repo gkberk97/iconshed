@@ -109,6 +109,7 @@ final class PhpStringExtractorTest extends TestCase
         yield 'match before a concatenation' => ["\$a = match (\$b) { 1 => 'bi-a', default => ('bi-c') } . \$d;", ['1 exact bi-a', "1 dynamic match (\$b) { 1 => 'bi-a', default => ('bi-c') } . \$d", '1 exact bi-c']];
         yield 'match in brackets' => ["\$a = (match (\$b) { 1 => 'bi-a' }) . \$d;", ['1 exact bi-a', "1 dynamic (match (\$b) { 1 => 'bi-a' }) . \$d"]];
         yield 'heredoc in brackets' => ["\$a = (<<<X\nbi-a\nX) . \$b;", ['1 exact bi-a', "1 dynamic (<<<X\nbi-a\nX) . \$b"]];
+        yield 'fragment after a name in a continued group' => ["\$a = ('bi-'.\$b.'bi-x' | 'bi-'.\$c).\$d;", ["1 dynamic 'bi-'.\$b.'bi-x' | 'bi-'.\$c", '1 exact bi-x', "1 dynamic ('bi-'.\$b.'bi-x' | 'bi-'.\$c).\$d"]];
         yield 'nowdoc in a match' => ["\$a = match (\$b) { 1 => <<<'X'\nbi-a\nX } . \$d;", ['1 exact bi-a', "1 dynamic match (\$b) { 1 => <<<'X'\nbi-a\nX } . \$d"]];
         yield 'call in a string in brackets' => ['$a = ("{$f(\'bi-a\')}") . $b;', ['1 exact bi-a']];
         yield 'match subject' => ["\$a = (match ('bi-a') { 1 => 2 }) . \$d;", ['1 exact bi-a']];

@@ -40,9 +40,18 @@ final class ReportedExpressions
     {
         if ($expression->start > $this->position) {
             $this->upcoming[$expression->start] = $expression;
-        } else {
-            $this->open[] = $expression;
+
+            return;
         }
+
+        $position = count($this->open);
+
+        // An expression around open ones can be found after them: "('bi-'.$a.'bi-x').$b" at "'bi-x'".
+        while ($position > 0 && $this->open[$position - 1]->start >= $expression->start && $this->open[$position - 1]->end <= $expression->end) {
+            $position--;
+        }
+
+        array_splice($this->open, $position, 0, [$expression]);
     }
 
     /**
