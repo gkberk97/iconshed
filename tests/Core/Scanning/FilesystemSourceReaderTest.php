@@ -274,7 +274,7 @@ final class FilesystemSourceReaderTest extends TestCase
                     exec('ln -s ../../outside/Menu.php '.escapeshellarg("{$root}/app/Swapped.php"));
                 }
             });
-            ini_set('open_basedir', $root.PATH_SEPARATOR.dirname($autoload, 2));
+            ini_set('open_basedir', implode(PATH_SEPARATOR, [$root, dirname($autoload), dirname($autoload, 2)]));
             set_error_handler(static function (int $level, string $message): never { throw new ErrorException($message); });
             echo $reader->read($root, 'app/Swapped.php')->message, "\n";
             $found = (new Iconshed\Core\Scanning\SourceFinder)->find($root, ['app']);

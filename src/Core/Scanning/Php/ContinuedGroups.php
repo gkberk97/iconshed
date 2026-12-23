@@ -6,7 +6,8 @@ namespace Iconshed\Core\Scanning\Php;
 
 /**
  * Brackets, match expressions and elements of an array whose value a concatenation continues, as in
- * "($a ? 'bi-x' : 'bi-y') . $b" and "['bi-x', 'bi-y'][$a] . $b": a whole name inside can be only the start of one. Asked for each token in order, so the file is walked once.
+ * "($a ? 'bi-x' : 'bi-y') . $b" and "['bi-x', 'bi-y'][$a] . $b": a whole name inside can be only the start of one.
+ * Asked for each token in order, so the file is walked once.
  */
 final class ContinuedGroups
 {
@@ -45,10 +46,11 @@ final class ContinuedGroups
             $this->matches[$closing + 1] = $index - 1;
         }
 
-        $isLongArray = $this->tokens->is($index - 1, T_ARRAY) && $this->tokens->is($closing + 1, '[');
+        $isLongArray = $this->tokens->is($index, '(') && $this->tokens->is($index - 1, T_ARRAY);
         $isValue = $isLongArray || isset($this->matches[$index]) || $this->isBracketedValue($index);
         $end = $isValue ? $this->endOfElement($closing) : $closing;
-        $isGroup = $isValue && $this->tokens->is($end + 1, '.');
+        // A whole array cannot be continued, only an element of it.
+        $isGroup = $isValue && $this->tokens->is($end + 1, '.') && (! $isLongArray || $end !== $closing);
 
         if ($isGroup) {
             $this->groups[$index] = [$this->matches[$index] ?? ($isLongArray ? $index - 1 : $index), $end];
