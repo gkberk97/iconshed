@@ -53,8 +53,8 @@ final class Blocks
 
     private function isNamespaceBlock(int $brace): bool
     {
-        return $this->tokens->declaresNamespace($brace - 1)
-            || ($this->tokens->declaresNamespace($brace - 2) && ! $this->tokens->is($brace - 1, '{'));
+        return isset($this->tokens->namespaces[$brace - 1])
+            || (isset($this->tokens->namespaces[$brace - 2]) && ! $this->tokens->is($brace - 1, '{'));
     }
 
     /** "else:" and "elseif (...):" go on with the block their "if" opened. */

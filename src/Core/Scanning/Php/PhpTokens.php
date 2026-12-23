@@ -23,6 +23,9 @@ final readonly class PhpTokens
 
     public int $count;
 
+    /** @var array<int, int> The "namespace" of each declaration, by its own index. */
+    public array $namespaces;
+
     /** @var array<int, int> Index of the closing bracket or quote by index of the opening one. */
     private array $closings;
 
@@ -34,7 +37,7 @@ final readonly class PhpTokens
      */
     public function __construct(array $tokens, private string $source)
     {
-        $this->all = array_values(array_filter($tokens, static fn (PhpToken $token): bool => ! $token->isIgnorable()));
+        [$this->all, $this->namespaces] = $this->nameNamespaces(array_values(array_filter($tokens, static fn (PhpToken $token): bool => ! $token->isIgnorable())));
         $this->count = count($this->all);
         [$this->closings, $open] = $this->matchPairs();
         $this->nextOpen = array_combine($open, array_slice([...$open, $this->count], 1));
@@ -51,15 +54,6 @@ final readonly class PhpTokens
         }
 
         return false;
-    }
-
-    /**
-     * Whether a namespace starts here. A method, constant or argument can have the name "namespace" too, but then no
-     * name and no "{" follows. By text, since most reserved words can name a namespace and have a token of their own.
-     */
-    public function declaresNamespace(int $index): bool
-    {
-        return $this->is($index, T_NAMESPACE) && preg_match('/^[A-Za-z_\x80-\xff{]/', ($this->all[$index + 1] ?? null)->text ?? '') === 1;
     }
 
     public function closingOf(int $index): ?int
@@ -151,6 +145,42 @@ final readonly class PhpTokens
         }
 
         return substr($this->source, $from, $cut).'...';
+    }
+
+    /**
+     * Finds the declarations of namespaces and makes a reserved word that names one, as in "namespace List;", a plain
+     * name, so that no other code takes it for the keyword. A method, constant or argument can have the name
+     * "namespace" too; only a declaration starts a statement and ends it, or opens a block, after one name.
+     *
+     * @param  list<PhpToken>  $tokens
+     * @return array{list<PhpToken>, array<int, int>}
+     */
+    private function nameNamespaces(array $tokens): array
+    {
+        $namespaces = [];
+        $isOneOf = static fn (int $index, int ...$ids): bool => ! isset($tokens[$index]) || in_array($tokens[$index]->id, $ids, true);
+
+        foreach ($tokens as $index => $token) {
+            if ($token->id !== T_NAMESPACE || isset($namespaces[$index - 1])
+                || ! $isOneOf($index - 1, ord(';'), ord('{'), ord('}'), ord(':'), T_CLOSE_TAG, T_INLINE_HTML)) {
+                continue;
+            }
+
+            $hasName = ! $isOneOf($index + 1, ord('{'));
+
+            if ($hasName && ! $isOneOf($index + 2, ord(';'), ord('{'), T_CLOSE_TAG)) {
+                continue;
+            }
+
+            $namespaces[$index] = $index;
+
+            if ($hasName && $tokens[$index + 1]->id !== T_NAME_QUALIFIED) {
+                $name = $tokens[$index + 1];
+                $tokens[$index + 1] = new PhpToken(T_STRING, $name->text, $name->line, $name->pos);
+            }
+        }
+
+        return [$tokens, $namespaces];
     }
 
     /**

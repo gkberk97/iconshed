@@ -83,11 +83,10 @@ final class KnownConstants
      */
     private function findNamespaces(): array
     {
-        $declarations = array_values(array_filter(array_keys($this->tokens->all), $this->tokens->declaresNamespace(...)));
-        $first = $declarations[0] ?? null;
+        $first = array_key_first($this->tokens->namespaces);
         $isNamed = $first !== null && ! $this->tokens->is($first + 1, '{');
 
-        return [count($declarations), $isNamed ? strtolower($this->tokens->all[$first + 1]->text) : ''];
+        return [count($this->tokens->namespaces), $isNamed ? strtolower($this->tokens->all[$first + 1]->text) : ''];
     }
 
     private function isStringInSelf(int $index, string $constant): bool
