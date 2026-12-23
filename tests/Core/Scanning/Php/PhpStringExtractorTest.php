@@ -68,6 +68,7 @@ final class PhpStringExtractorTest extends TestCase
         yield 'escaped line break at the end of a heredoc' => ["\$a = <<<X\nbi-x\\n\nX;", []];
         yield 'no escapes in a nowdoc' => ["\$a = <<<'X'\nbi-\\x78\nX;", []];
         yield 'escapes that give no name' => ['$a = ["bi-\u{e9}", "bi-\n", "bi-\\x", "bi-\$x", "bi-\q"];', []];
+        yield 'windows line endings in a heredoc and a nowdoc' => ["\$a = <<<X\r\nbi-x\r\nX;\r\n\$b = <<<'Y'\r\n  bi-y\r\n  Y;", ['1 exact bi-x', '4 exact bi-y']];
         yield 'empty heredoc' => ["\$a = <<<X\nX; \$b = 'bi-x';", ['2 exact bi-x']];
         yield 'windows line endings' => ["\r\n\r\n\$a = 'bi-x';", ['3 exact bi-x']];
         yield 'line less indented than the end of a heredoc' => ["\$a = <<<X\nbi-x\n  X; \$b = ;", ['1 exact bi-x']];
@@ -208,6 +209,7 @@ final class PhpStringExtractorTest extends TestCase
     {
         yield 'compile error' => ["final abstract class A { const B = 'bi-x'; }", ['1 exact bi-x']];
         yield 'open string' => ["'bi-x'; \$a = \"bi-\$b", ['1 exact bi-x', '1 dynamic "bi-$b']];
+        yield 'first code point too large' => ['"\u{110000}"; $a = "bi-x";', ['1 exact bi-x']];
         yield 'code point too large' => ['"bi-\u{FFFFFFFFFFFFFFFFFFFFFFFF}";', []];
         yield 'open comment' => ["'bi-x'; /* 'bi-y'", ['1 exact bi-x']];
         yield 'open call' => ["\$a->icon(\$b; \$c = 'bi-x';", ['1 dynamic $b', '1 exact bi-x']];
@@ -283,13 +285,13 @@ final class PhpStringExtractorTest extends TestCase
         $previousLimit = ini_set('pcre.backtrack_limit', '1');
 
         try {
-            $usages = $this->usages('$a = ["bi-\x78", "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
+            $usages = $this->usages('$a = ["bi-\x78", "bi-\x78".$b, "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
         } finally {
             ini_set('pcre.jit', (string) $previousJit);
             ini_set('pcre.backtrack_limit', (string) $previousLimit);
         }
 
-        $this->assertSame(['1 dynamic "bi-\x78"', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
+        $this->assertSame(['1 dynamic "bi-\x78"', '1 dynamic "bi-\x78".$b', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
     }
 
     private function extractor(): PhpStringExtractor

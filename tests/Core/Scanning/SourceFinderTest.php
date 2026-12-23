@@ -224,7 +224,7 @@ final class SourceFinderTest extends TestCase
     public function test_stops_following_links_that_become_a_loop_while_they_are_resolved(): void
     {
         // A chain longer than the system allows is not a file, so only a loop made after the file was seen reaches
-        // the bound of 40 links.
+        // the bound of 40 links. A link that seems to lead outside is looked at twice.
         $this->project->write('app/Menu.php');
         $this->project->link('app/Menu.php', 'app/Link0.php');
         $this->project->link('app/Link0.php', 'app/Link1.php');
@@ -240,7 +240,7 @@ final class SourceFinderTest extends TestCase
 
         $this->assertSame([], $found->files);
         $this->assertSame(['app/Link1.php'], $this->warnedFiles($found));
-        $this->assertSame(40, $reads);
+        $this->assertSame(80, $reads);
     }
 
     /**
@@ -275,7 +275,7 @@ final class SourceFinderTest extends TestCase
         $root = $this->project->root.'/project';
         $repoint = function () use ($root): void {
             // Another path of the same scan can have resolved the directory before it changes.
-            $this->assertSame($root.'/inside/Menu.php', realpath($root.'/current/Menu.php'));
+            $this->assertIsString(realpath($root.'/current/Menu.php'));
             $this->repoint('project/current', 'outside');
         };
 
@@ -298,8 +298,44 @@ final class SourceFinderTest extends TestCase
         $root = $this->project->root.'/current';
 
         $this->assertSame(['app/Linked.php', 'app/Menu.php'], $finder->find($root, ['app'])->files);
+        // The application can resolve its own path between two scans.
+        $this->assertSame($this->project->root.'/one', realpath($root));
         $this->repoint('current', 'two');
         $found = $finder->find($root, ['app']);
+
+        $this->assertSame(['app/Linked.php', 'app/Menu.php'], $found->files);
+        $this->assertSame([], $found->warnings);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_warns_about_a_link_into_the_directory_that_the_root_pointed_to_before(): void
+    {
+        $this->project->write('one/app/Menu.php');
+        $this->project->write('two/app/Menu.php');
+        $this->project->link('one/app/Menu.php', 'two/app/Linked.php');
+        $this->project->link('one', 'current');
+        $root = $this->project->root.'/current';
+
+        $this->assertSame($this->project->root.'/one', realpath($root));
+        $this->repoint('current', 'two');
+        $found = (new SourceFinder)->find($root, ['app']);
+
+        $this->assertSame(['app/Menu.php'], $found->files);
+        $this->assertSame(['app/Linked.php'], $this->warnedFiles($found));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_finds_a_linked_file_when_the_root_is_repointed_while_the_link_is_resolved(): void
+    {
+        // A deploy does this: the root is then resolved in one release and the target in the next.
+        foreach (['one', 'two'] as $release) {
+            $this->project->write("{$release}/app/Menu.php");
+            $this->linkRelatively('Menu.php', "{$release}/app/Linked.php");
+        }
+
+        $this->project->link('one', 'current');
+
+        $found = (new SourceFinder(fn () => $this->repoint('current', 'two')))->find($this->project->root.'/current', ['app']);
 
         $this->assertSame(['app/Linked.php', 'app/Menu.php'], $found->files);
         $this->assertSame([], $found->warnings);

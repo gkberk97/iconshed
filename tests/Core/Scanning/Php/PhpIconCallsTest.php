@@ -349,6 +349,8 @@ final class PhpIconCallsTest extends TestCase
         yield 'second of a list' => ['namespace A; use const V\B, V\ICON as true; $a->icon(true);', 'true'];
         yield 'group of constants' => ['namespace A; use const V\{B, ICON as false}; $a->icon(false);', 'false'];
         yield 'constant in a mixed group' => ['namespace A; use V\{B, const ICON as null}; $a->icon(null);', 'null'];
+        yield 'import ended by a closing tag' => ['namespace A; use const V\ICON as null ?><?php $a->icon(null);', 'null'];
+        yield 'literal after an import ended by a closing tag' => ['namespace A; use const V\ICON ?><?php $a->icon(null);', null];
         yield 'result of a ternary' => ["namespace A; use const V\\ICON as null; \$a->icon(\$b ? 'x' : null);", "\$b ? 'x' : null"];
 
         yield 'full name' => ['namespace A; use const V\ICON as null; $a->icon(\null);', null];

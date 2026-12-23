@@ -19,6 +19,9 @@ final readonly class SourceFinder
     /** As many links in a row as Linux follows. */
     private const MAX_LINK_HOPS = 40;
 
+    /** A deploy can repoint the link that is the root after it was resolved and before the target is. */
+    private const LINK_CHECKS = 2;
+
     /**
      * @param  (Closure(string): void)|null  $beforeReadingLink  Called with each link before it is read; a seam for
      *                                                           tests that change the link at that moment.
@@ -141,11 +144,22 @@ final readonly class SourceFinder
             return false;
         }
 
+        for ($check = 0; $check < self::LINK_CHECKS; $check++) {
+            if ($this->leadsInside($root, $path)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function leadsInside(string $root, string $path): bool
+    {
         // Trimmed, so that a project at the root of a drive does not end in two separators. Elsewhere than on
         // Windows a backslash is part of a name.
         $project = rtrim($this->realPath($root) ?: $root, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR;
 
-        return ! str_starts_with($this->realPath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
+        return str_starts_with($this->realPath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
     }
 
     /**
