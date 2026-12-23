@@ -166,6 +166,14 @@ final class PhpStringExtractorTest extends TestCase
         yield 'interpolated sentence' => ['$a = "bi-weekly report $b";', []];
     }
 
+    public function test_finds_a_name_in_the_place_of_the_name_of_a_namespace(): void
+    {
+        $result = $this->extractor()->extract(new SourceFile('app/a.php', "<?php namespace 'bi-house'; namespace b'bi-x'; namespace \$a; namespace"));
+
+        $this->assertSame(['bi-house', 'bi-x'], array_map(static fn (IconUsage $usage): ?string => $usage->name, $result->usages));
+        $this->assertCount(1, $result->warnings);
+    }
+
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void
     {
         $result = $this->extractor()->extract(new SourceFile('app/a.php', "<?php\n\$a = ['bi-a', );\n\$b = 'bi-b'; // 'bi-c'"));

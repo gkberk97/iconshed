@@ -161,22 +161,22 @@ final readonly class PhpTokens
         $isOneOf = static fn (int $index, int ...$ids): bool => ! isset($tokens[$index]) || in_array($tokens[$index]->id, $ids, true);
 
         foreach ($tokens as $index => $token) {
-            if ($token->id !== T_NAMESPACE || isset($namespaces[$index - 1])
+            if ($token->id !== T_NAMESPACE
                 || ! $isOneOf($index - 1, ord(';'), ord('{'), ord('}'), ord(':'), T_CLOSE_TAG, T_INLINE_HTML)) {
                 continue;
             }
 
-            $hasName = ! $isOneOf($index + 1, ord('{'));
+            $next = $tokens[$index + 1] ?? null;
+            // In a broken file a string or a bracket can stand in the place of the name.
+            $isNamed = preg_match('/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff\\\\]*$/D', $next->text ?? '') === 1
+                && $isOneOf($index + 2, ord(';'), ord('{'), T_CLOSE_TAG);
 
-            if ($hasName && ! $isOneOf($index + 2, ord(';'), ord('{'), T_CLOSE_TAG)) {
-                continue;
+            if ($isNamed || $next?->id === ord('{')) {
+                $namespaces[$index] = $index;
             }
 
-            $namespaces[$index] = $index;
-
-            if ($hasName && $tokens[$index + 1]->id !== T_NAME_QUALIFIED) {
-                $name = $tokens[$index + 1];
-                $tokens[$index + 1] = new PhpToken(T_STRING, $name->text, $name->line, $name->pos);
+            if ($isNamed && $next !== null && $next->id !== T_NAME_QUALIFIED) {
+                $tokens[$index + 1] = new PhpToken(T_STRING, $next->text, $next->line, $next->pos);
             }
         }
 

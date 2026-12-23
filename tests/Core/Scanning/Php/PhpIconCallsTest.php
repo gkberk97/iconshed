@@ -400,6 +400,8 @@ final class PhpIconCallsTest extends TestCase
         yield 'class in a namespace block that is a reserved word' => ["namespace List { class A { const B = 'x'; } \$a->icon(\\List\\A::B); }", null];
         yield 'two namespaces, the first in other letters' => ["namespace Ünï; class A { const B = 'x'; } namespace _n; \$a->icon(A::B);", 'A::B'];
         yield 'two namespaces, the first ended by a closing tag' => ["namespace List ?><?php class A { const B = 'x'; } ?>text<?php namespace N; \$a->icon(A::B);", 'A::B'];
+        yield 'second namespace after a statement' => ["namespace M; class A { const B = 'x'; } c(); namespace N; \$a->icon(A::B);", 'A::B'];
+        yield 'second namespace right after a closing tag' => ["namespace M; class A { const B = 'x'; } ?><?php namespace N; \$a->icon(A::B);", 'A::B'];
         yield 'second namespace after a label' => ["namespace M; class A { const B = 'x'; } c: namespace N; \$a->icon(A::B);", 'A::B'];
         yield 'guard in a namespace block named function' => ["namespace Function { if (class_exists('Function\\A')) { return; } class A { const B = 'x'; } \$a->icon(A::B); }", 'A::B'];
         yield 'guard in a namespace block named class' => ["namespace Class { if (class_exists('Class\\A')) { return; } class A { const B = 'x'; } \$a->icon(A::B); }", 'A::B'];
