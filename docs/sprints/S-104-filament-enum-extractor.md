@@ -27,7 +27,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 
 - Every enum case maps to the name Filament itself produces.
 - Another class called `Heroicon` is not matched, in PHP and in Blade files.
-- `['icon' => namespace\Filament\Support\Icons\Heroicon::OutlinedHome]` in a file without a namespace gives `heroicon-o-home`, and the same name in an icon call gives no dynamic usage in addition.
+- `['icon' => namespace\Filament\Support\Icons\Heroicon::OutlinedHome]` in a file without a namespace gives `heroicon-o-home`, and the same name in an icon call gives no dynamic usage in addition. `:icon="namespace\Filament\Support\Icons\Heroicon::OutlinedHome"` in a Blade file gives it too.
 - An unknown case is a warning with file and line, not a crash.
 - `Heroicon::from($x)` and `Heroicon::{$x}` are reported as dynamic.
 
@@ -41,7 +41,7 @@ S-101.
 
 ## Decisions
 
-- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names. The enum is recognised by a `use` statement in the file, the fully qualified name, or any form of `@use` that Laravel accepts:
+- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names. The enum is recognised by a `use` statement in the file, the fully qualified name, a relative name that leads to it (a view has no namespace, so `namespace\Filament\Support\Icons\Heroicon`), or any form of `@use` that Laravel accepts:
   - `@use('Filament\Support\Icons\Heroicon')`, also without quotes or with a leading backslash;
   - an alias as second argument, `@use('Filament\Support\Icons\Heroicon', 'H')`, or in the string, `'Filament\Support\Icons\Heroicon as H'`;
   - a group, `@use('Filament\Support\Icons\{Heroicon, IconSize}')`.
