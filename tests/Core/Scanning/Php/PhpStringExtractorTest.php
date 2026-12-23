@@ -132,6 +132,8 @@ final class PhpStringExtractorTest extends TestCase
         yield 'long array in a long array' => ["\$a = array(array('bi-a'))[0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic array(array('bi-a'))[0][\$b] . \$d"]];
         yield 'long array in an array' => ["\$a = [array('bi-a')][0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic [array('bi-a')][0][\$b] . \$d"]];
         yield 'long arrays in a ternary' => ["\$a = (\$c ? array('bi-a') : array('bi-c'))[\$b] . \$d;", ['1 exact bi-a', "1 dynamic (\$c ? array('bi-a') : array('bi-c'))[\$b] . \$d", '1 exact bi-c']];
+        yield 'method named array' => ["\$a = (A::array('bi-a')) . \$d; \$c = A::array('bi-a')[\$b] . \$d;", ['1 exact bi-a', '1 exact bi-a']];
+        yield 'function that returns an array in continued brackets' => ["\$a = (\$c ? (function (): array { return ['bi-a']; })()[0] : '') . \$d;", ['1 exact bi-a']];
         yield 'array without a concatenation' => ["\$a = ['bi-a'][\$b]; \$c = ['bi-a'];", ['1 exact bi-a', '1 exact bi-a']];
         yield 'array in continued brackets' => ["\$a = (\$b['bi-a']) . \$c;", ['1 exact bi-a']];
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];

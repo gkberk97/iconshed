@@ -46,7 +46,7 @@ final class ContinuedGroups
             $this->matches[$closing + 1] = $index - 1;
         }
 
-        $isLongArray = $this->tokens->is($index, '(') && $this->tokens->is($index - 1, T_ARRAY);
+        $isLongArray = $this->isLongArray($index);
         $isValue = $isLongArray || isset($this->matches[$index]) || $this->isBracketedValue($index);
         $end = $isValue ? $this->endOfElement($closing) : $closing;
         // A whole array cannot be continued, only an element of it.
@@ -105,11 +105,25 @@ final class ContinuedGroups
         return $closing;
     }
 
+    private function isLongArray(int $index): bool
+    {
+        return $this->tokens->is($index, '(')
+            && $this->tokens->is($index - 1, T_ARRAY)
+            && ! $this->isMethodName($index - 1);
+    }
+
     private function isBracketedValue(int $index): bool
     {
-        // After "::" the name of a method can be a keyword, as in "A::print('bi-x')".
         return $this->tokens->is($index, '(', '[')
             && ! $this->tokens->is($index - 1, ...self::BEFORE_ARGUMENTS)
-            && ! $this->tokens->is($index - 2, T_DOUBLE_COLON);
+            && ! $this->isMethodName($index - 1);
+    }
+
+    /**
+     * After "::" the name of a method can be a keyword, as in "A::print('bi-x')".
+     */
+    private function isMethodName(int $index): bool
+    {
+        return $this->tokens->is($index - 1, T_DOUBLE_COLON);
     }
 }
