@@ -227,7 +227,7 @@ final class PhpStringExtractorTest extends TestCase
         file_put_contents($script, <<<'PHP'
             <?php
             require $argv[1];
-            $file = new Iconshed\Core\Scanning\SourceFile('a.php', '<?php '.str_repeat($argv[3], (int) $argv[2]));
+            $file = new Iconshed\Core\Scanning\SourceFile('a.php', '<?php '.str_repeat(stripcslashes($argv[3]), (int) $argv[2])."'bi-x';");
             $result = (new Iconshed\Core\Scanning\Php\PhpStringExtractor(new Iconshed\Core\Scanning\KnownPrefixes(['bi'])))->extract($file);
             echo $result->warnings === [] ? 'scanned' : 'skipped';
             PHP);
@@ -237,6 +237,8 @@ final class PhpStringExtractorTest extends TestCase
             ['12M', 8_200, '{}'], ['14M', 8_200, '{}'], ['24M', 8_200, '{}'], ['20M', 32_800, '{}'], ['24M', 32_800, '{}'], ['28M', 32_800, '{}'], ['48M', 32_800, '{}'], ['72M', 131_100, '{}'],
             // Two signs for three bytes, so only the count of them shows that the second one fits.
             ['24M', 32_800, 'ab;'], ['36M', 32_800, 'ab;'],
+            // One token, but each line takes memory. Escaped, since Windows cannot pass a line break.
+            ['16M', 270_000, '\n'],
         ];
 
         foreach ($runs as [$limit, $count, $code]) {
@@ -247,7 +249,7 @@ final class PhpStringExtractorTest extends TestCase
 
         unlink($script);
 
-        $this->assertSame(['12M skipped', '14M skipped', '24M scanned', '20M skipped', '24M skipped', '28M skipped', '48M scanned', '72M skipped', '24M skipped', '36M scanned'], $outcomes);
+        $this->assertSame(['12M skipped', '14M skipped', '24M scanned', '20M skipped', '24M skipped', '28M skipped', '48M scanned', '72M skipped', '24M skipped', '36M scanned', '16M skipped'], $outcomes);
     }
 
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void

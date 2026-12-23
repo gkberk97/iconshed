@@ -33,10 +33,10 @@ final readonly class PhpStringExtractor implements Extractor
     private const MEMORY_BYTES_PER_TOKEN = 300;
 
     /**
-     * Matches at least once in each token: a word without digits, a number, a space or one other byte. In a string or
-     * a comment it matches more often than needed.
+     * Matches at least once in each token: a word without digits, a number, spaces or one other byte. In a string or
+     * a comment it matches more often than needed. Each line break counts, since the start of each line is kept.
      */
-    private const TOKEN_PARTS = '/[A-Za-z_]++|[0-9]++|[ \n\r\t]++|[^A-Za-z0-9_ \n\r\t]/';
+    private const TOKEN_PARTS = '/[A-Za-z_]++|[0-9]++|[ \t]++|[^A-Za-z0-9_ \t]/';
 
     public function __construct(private KnownPrefixes $prefixes, private MemoryBudget $memory = new MemoryBudget) {}
 
