@@ -57,6 +57,24 @@ final class PhpIconCallsTest extends TestCase
         yield 'spread' => ['$a->icon(...$b);', '...$b'];
         yield 'comment in the argument' => ['$a->icon( /* c */ $b /* d */ );', '$b'];
 
+        yield 'quoted name in braces' => ["\$a->{'icon'}(\$b);", '$b'];
+        yield 'nullsafe quoted name in braces' => ['$a?->{"setIcon"}($b);', '$b'];
+        yield 'static quoted name in braces' => ["A::{'icon'}(\$b);", '$b'];
+        yield 'quoted name with an escape' => ['$a->{"ic\x6fn"}($b);', '$b'];
+        yield 'known argument of a quoted name' => ["\$a->{'icon'}('x');", null];
+
+        yield 'name in braces that ends in a quoted part' => ["\$a->{\$b.'Icon'}(\$c);", '$c'];
+        yield 'interpolated name in braces' => ['$a->{"{$b}Icon"}($c);', '$c'];
+        yield 'name in a heredoc in braces' => ["\$a->{<<<X\n{\$b}Icon\nX}(\$c);", '$c'];
+        yield 'quoted name in brackets in braces' => ["\$a->{('icon')}(\$b);", '$b'];
+        yield 'quoted names of a ternary in braces' => ["\$a->{\$b ? 'icon' : 'label'}(\$c);", '$c'];
+        yield 'quoted name in braces inside braces' => ["\$a->{\$b->{'icon'}}(\$c);", null];
+
+        yield 'quoted getter in braces' => ["\$a->{'getIcon'}(\$b);", null];
+        yield 'variable in braces' => ['$a->{$icon}($b);', null];
+        yield 'property in braces with brackets in its name' => ["\$a->{'icon'.(\$b)};", null];
+        yield 'quoted property' => ["\$a->{'icon'} = (\$b);", null];
+        yield 'quoted word in a block' => ["if (\$a) {'icon';} (\$b);", null];
         yield 'getter' => ['$a->getIcon($b);', null];
         yield 'getter in other cases' => ['$a->GetIcon($b); $a->get_icon($b); $a->GET_ICON($b); $a->GETIcon($b); $a->GETModalIcon($b); $a->gET_ICON($b);', null];
         yield 'getter with capitals after get' => ['$a->getSVGIcon($b);', null];

@@ -55,37 +55,14 @@ final readonly class KnownPrefixes
     }
 
     /**
-     * Whether an icon name can start with the text, such as "heroicon-o-ho". Every name does so too.
+     * Whether an icon name can start with the text, such as "heroicon-o-ho" or "heroicon-%s-home". Every name does
+     * so too.
      *
      * A text that the pattern gives up on, at PCRE's limits as on hundreds of thousands of conversions, is taken
-     * as a start and a fragment, since a usage too many is better than a missed one.
+     * as a start, since a usage too many is better than a missed one.
      */
     public function startsName(string $text): bool
     {
-        return $this->matchStart($text) !== null;
-    }
-
-    /**
-     * Whether the text is clearly a part of a name, such as "heroicon-o-" or "heroicon-%s-home".
-     */
-    public function isFragment(string $text): bool
-    {
-        return $this->matchStart($text) ?? false;
-    }
-
-    /**
-     * @return bool|null Whether a start is also a fragment, null if the text is no start. One anchored match
-     *                   records whether it read a whole conversion; a second search for one could restart at every
-     *                   "%" and take quadratic time, as on "%'%'%'...", where each "'%" is a padding character.
-     */
-    private function matchStart(string $text): ?bool
-    {
-        $isMatch = preg_match("/^{$this->start}(?:[A-Za-z0-9._-]++|(".self::FORMAT.'))*+(?:'.self::UNFINISHED_FORMAT.')?$/D', $text, $groups, PREG_UNMATCHED_AS_NULL);
-
-        return match ($isMatch) {
-            0 => null,
-            1 => isset($groups[1]) || str_ends_with($text, '-'),
-            default => true,
-        };
+        return preg_match("/^{$this->start}(?:[A-Za-z0-9._-]++|".self::FORMAT.')*+(?:'.self::UNFINISHED_FORMAT.')?$/D', $text) !== 0;
     }
 }

@@ -14,21 +14,48 @@ final readonly class StringEscapes
 
     private const SIMPLE = ['n' => "\n", 'r' => "\r", 't' => "\t", 'v' => "\v", 'e' => "\e", 'f' => "\f", '\\' => '\\', '$' => '$', '"' => '"'];
 
-    public function inSingleQuotes(string $text): string
+    private const ESCAPE_IN_HEREDOC = '[xX]([0-9A-Fa-f]{1,2})|([0-7]{1,3})|u\{0*([0-9A-Fa-f]{1,6})\}|([nrtvef\\\\$])';
+
+    /**
+     * The value of a whole literal with its quotes, such as "'bi-x'".
+     *
+     * @return string|null Null as for inDoubleQuotes().
+     */
+    public function inLiteral(string $literal): ?string
+    {
+        $text = substr(ltrim($literal, 'bB'), 1, -1);
+
+        return str_ends_with($literal, "'") ? $this->inSingleQuotes($text) : $this->inDoubleQuotes($text);
+    }
+
+    private function inSingleQuotes(string $text): string
     {
         return strtr($text, ['\\\\' => '\\', "\\'" => "'"]);
     }
 
     /**
-     * Also for heredocs, where "\"" stays as it is. That does not matter here: neither form is part of an icon name.
-     *
      * @return string|null Null if PCRE gives up at its limits, which a project can set very low.
      */
     public function inDoubleQuotes(string $text): ?string
     {
+        return $this->replace('/\\\\(?:'.self::ESCAPE_IN_HEREDOC.'|("))/', $text);
+    }
+
+    /**
+     * As in double quotes, but "\"" stays as it is.
+     *
+     * @return string|null Null as for inDoubleQuotes().
+     */
+    public function inHeredoc(string $text): ?string
+    {
+        return $this->replace('/\\\\(?:'.self::ESCAPE_IN_HEREDOC.')/', $text);
+    }
+
+    private function replace(string $pattern, string $text): ?string
+    {
         return preg_replace_callback(
-            '/\\\\(?:[xX]([0-9A-Fa-f]{1,2})|([0-7]{1,3})|u\{0*([0-9A-Fa-f]{1,6})\}|([nrtvef\\\\$"]))/',
-            fn (array $match): string => $this->decode($match[1], $match[2], $match[3], $match[4] ?? null) ?? $match[0],
+            $pattern,
+            fn (array $match): string => $this->decode($match[1], $match[2], $match[3], $match[4] ?? $match[5] ?? null) ?? $match[0],
             $text,
             flags: PREG_UNMATCHED_AS_NULL,
         );

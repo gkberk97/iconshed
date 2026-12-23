@@ -211,15 +211,11 @@ final readonly class PhpStringExtractor implements Extractor
         $isSimple = $tokens->is($index, T_CONSTANT_ENCAPSED_STRING);
         $last = $isSimple ? $index : $tokens->closingOf($index) ?? $tokens->count - 1;
         $isContinued = $tokens->is($last + 1, '.');
+        $isWhole = ! $isContinued && ($isSimple || $last === $index + 2);
 
-        return match (true) {
-            // A text that could not be read can be a name: better a usage too many than a missed one.
-            $text === false => [$last, $isContinued],
-            $isContinued || (! $isSimple && $last !== $index + 2) => [$last, $isContinued],
-            $this->prefixes->isName($text) => $text,
-            $this->prefixes->isFragment($text) => [$last, false],
-            default => null,
-        };
+        // Any other start of a name can be continued elsewhere, and a text that could not be read can be a name:
+        // better a usage too many than a missed one.
+        return $isWhole && $text !== false && $this->prefixes->isName($text) ? $text : [$last, $isContinued];
     }
 
     /**
@@ -231,9 +227,7 @@ final readonly class PhpStringExtractor implements Extractor
         $token = $tokens->all[$index];
 
         if ($token->is(T_CONSTANT_ENCAPSED_STRING)) {
-            $text = substr(ltrim($token->text, 'bB'), 1, -1);
-
-            return str_ends_with($token->text, "'") ? $this->escapes->inSingleQuotes($text) : $this->escapes->inDoubleQuotes($text) ?? false;
+            return $this->escapes->inLiteral($token->text) ?? false;
         }
 
         // In a string with variables, a text follows the opening quote but never the closing one.
@@ -247,7 +241,7 @@ final readonly class PhpStringExtractor implements Extractor
             ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text) ?? false,
             // A nowdoc has no escapes.
             str_contains($token->text, "'") => $this->heredocText($tokens, $index),
-            default => $this->escapes->inDoubleQuotes($this->heredocText($tokens, $index)) ?? false,
+            default => $this->escapes->inHeredoc($this->heredocText($tokens, $index)) ?? false,
         };
     }
 

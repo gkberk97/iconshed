@@ -78,7 +78,7 @@ final class PhpStringExtractorTest extends TestCase
 
         yield 'line comment' => ["// 'bi-x'\n# 'bi-x'", []];
         yield 'block comment' => ["/* 'bi-x' */ /** 'bi-x' */", []];
-        yield 'look-alike strings' => ["['line-through', 'bi', 'bing-x', 'a bi-x', 'bi-x y', 'x-bi-x', 'bi-weekly.'];", []];
+        yield 'look-alike strings' => ["['line-through', 'bi', 'bing-x', 'a bi-x', 'bi-x y', 'x-bi-x'];", []];
         yield 'html outside php' => ["?>'bi-x' <p class=\"bi-x\"><?php", []];
     }
 
@@ -129,6 +129,12 @@ final class PhpStringExtractorTest extends TestCase
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];
         yield 'format' => ["sprintf('heroicon-%s-home', \$a);", ["1 dynamic 'heroicon-%s-home'"]];
         yield 'conversion finished by a concatenation' => ["sprintf('bi-%'.\$a, \$b);", ["1 dynamic 'bi-%'.\$a"]];
+        yield 'conversion in brackets finished by a concatenation' => ["sprintf(('bi-%').\$a, \$b);", ["1 dynamic 'bi-%'"]];
+        yield 'conversion in a ternary finished by a concatenation' => ["sprintf((\$c ? 'bi-%' : 'bi-x').\$a, \$b);", ["1 dynamic 'bi-%'", '1 exact bi-x', "1 dynamic (\$c ? 'bi-%' : 'bi-x').\$a"]];
+        yield 'start of a name that cannot end it, in brackets' => ["\$a = ('bi-arrow_').\$b;", ["1 dynamic 'bi-arrow_'"]];
+        // Another statement or a function can continue it.
+        yield 'prose that reads as the start of a name' => ["\$a = 'bi-weekly.';", ["1 dynamic 'bi-weekly.'"]];
+        yield 'start of a name that nothing continues here' => ["\$b = 'bi-arrow_'; \$b .= \$c; trim('bi-%').\$a;", ["1 dynamic 'bi-arrow_'", "1 dynamic 'bi-%'"]];
         yield 'conversion finished by an interpolation' => ['$a = "bi-%{$b}";', ['1 dynamic "bi-%{$b}"']];
         yield 'format with a precision' => ["sprintf('heroicon-%.1s-home', \$a);", ["1 dynamic 'heroicon-%.1s-home'"]];
         yield 'interpolation' => ['$a = "heroicon-o-$name";', ['1 dynamic "heroicon-o-$name"']];
@@ -288,19 +294,30 @@ final class PhpStringExtractorTest extends TestCase
         }
     }
 
+    public function test_keeps_the_backslash_before_a_quote_in_a_heredoc(): void
+    {
+        // PHP removes it in quotes only. No real set has such a prefix.
+        $extractor = new PhpStringExtractor(new KnownPrefixes(['b\\"i', 'b"i']));
+        $code = '<?php $a = <<<X'."\nb\\\"i-x\nX; ".'$b = "b\\"i-x"; $c = <<<X'."\nb\\\"i-{\$d}\nX;";
+
+        $usages = $extractor->extract(new SourceFile('app/a.php', $code))->usages;
+
+        $this->assertSame(['b\\"i-x', 'b"i-x', null], array_map(static fn (IconUsage $usage): ?string => $usage->name, $usages));
+    }
+
     public function test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre(): void
     {
         $previousJit = ini_set('pcre.jit', '0');
         $previousLimit = ini_set('pcre.backtrack_limit', '1');
 
         try {
-            $usages = $this->usages('$a = ["bi-\x78", "bi-\x78".$b, "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
+            $usages = $this->usages('$a->{"ic\x6fn"}($c); $a = ["bi-\x78", "bi-\x78".$b, "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
         } finally {
             ini_set('pcre.jit', (string) $previousJit);
             ini_set('pcre.backtrack_limit', (string) $previousLimit);
         }
 
-        $this->assertSame(['1 dynamic "bi-\x78"', '1 dynamic "bi-\x78".$b', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
+        $this->assertSame(['1 dynamic $c', '1 dynamic "ic\x6fn"', '1 dynamic "bi-\x78"', '1 dynamic "bi-\x78".$b', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
     }
 
     private function extractor(): PhpStringExtractor

@@ -11,12 +11,15 @@ final readonly class IconCalls
 {
     private KnownResults $knownResults;
 
+    private StringEscapes $escapes;
+
     /**
      * @param  bool  $isBroken  Whether the file has a syntax error. Its arguments can be cut short or mixed with other
      *                          code in more ways than can be told apart, so none of them is known.
      */
     public function __construct(private PhpTokens $tokens, private bool $isBroken)
     {
+        $this->escapes = new StringEscapes;
         $this->knownResults = new KnownResults($tokens, new KnownConstants($tokens), new ImportedLiterals($tokens));
     }
 
@@ -27,7 +30,8 @@ final readonly class IconCalls
      */
     public function argumentAt(int $index): ?array
     {
-        $argument = $this->isIconMethod($index) ? $this->iconArgument($index + 1) : null;
+        $opening = $this->openingOfIconCall($index);
+        $argument = $opening === null ? null : $this->iconArgument($opening);
 
         return match (true) {
             $argument === null => null,
@@ -39,12 +43,59 @@ final readonly class IconCalls
         };
     }
 
-    private function isIconMethod(int $index): bool
+    /**
+     * @return int|null The bracket of the arguments, if the token is the name of an icon method, as in "->icon(", or
+     *                  the "{" around it, as in "->{'icon'}(".
+     */
+    private function openingOfIconCall(int $index): ?int
     {
-        return $this->tokens->is($index, T_STRING)
-            && $this->tokens->is($index + 1, '(')
-            && $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)
-            && $this->isIconName($this->tokens->all[$index]->text);
+        $isInBraces = $this->tokens->is($index, '{');
+
+        // First, since this is asked for every token.
+        if ((! $isInBraces && ! $this->tokens->is($index, T_STRING))
+            || ! $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)) {
+            return null;
+        }
+
+        $end = $isInBraces ? $this->tokens->closingOf($index) : $index;
+
+        if ($end === null || ! $this->tokens->is($end + 1, '(')) {
+            return null;
+        }
+
+        $isIcon = $isInBraces ? $this->hasIconName($index + 1, $end) : $this->isIconName($this->tokens->all[$index]->text);
+
+        return $isIcon ? $end + 1 : null;
+    }
+
+    /**
+     * Whether a string in the range can end the name of an icon method, as in "->{$prefix.'Icon'}(". Braces inside
+     * are left out: each is asked for on its own, and reading them again for every pair around them would take
+     * quadratic time.
+     */
+    private function hasIconName(int $start, int $end): bool
+    {
+        for ($index = $start; $index < $end; $index++) {
+            if ($this->tokens->is($index, '{')) {
+                $index = $this->tokens->closingOf($index) ?? $end;
+            }
+
+            $text = ($this->tokens->all[$index] ?? null)?->text;
+            $name = match (true) {
+                $text === null => '',
+                $this->tokens->is($index, T_CONSTANT_ENCAPSED_STRING) => $this->escapes->inLiteral($text),
+                // The line break before the end of a heredoc is not part of it.
+                $this->tokens->is($index, T_ENCAPSED_AND_WHITESPACE) => $this->escapes->inDoubleQuotes(rtrim($text, "\r\n")),
+                default => '',
+            };
+
+            // A name that could not be read can be one: better a usage too many than a missed one.
+            if ($name === null || $this->isIconName($name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
