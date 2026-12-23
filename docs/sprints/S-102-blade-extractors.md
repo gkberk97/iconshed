@@ -13,7 +13,7 @@ Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-
 
 ## Scope
 
-- `BladeComponent`: `<x-heroicon-o-home />`, `<x-icon name="lucide:house" />` in `*.blade.php`.
+- `BladeComponent`: `<x-heroicon-o-home />`, `<x-icon name="lucide:house" />` in `*.blade.php`. Blade also takes `:` for the first `-` and whitespace after the `<`, as in `<x:icon` and `< x-icon`.
 - `BladeDirective`: `@svg('heroicon-o-home')` and `svg('...')` in `*.blade.php` and `*.php`.
 - `BladeString`: other quoted names with a known prefix in `*.blade.php`, such as `icon="heroicon-o-home"` ([ADR-0004](../adr/0004-blade-string-extractor.md)).
 - `BladeString` also reports dynamic icons: attributes named `icon` or ending in `icon` with a dynamic value, such as `:icon="$icon"` and `icon="{{ $icon }}"`, and icon calls. Which values are dynamic follows the rules in [S-103](S-103-php-string-extractor.md), so `:icon="'heroicon-o-home'"` and `:icon="Heroicon::OutlinedHome"` are not. In a Blade file, Filament's enum is recognised by the forms listed in [S-104](S-104-filament-enum-extractor.md).

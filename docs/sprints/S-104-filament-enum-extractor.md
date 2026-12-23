@@ -8,7 +8,7 @@
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
-- Out of scope: `FilamentIcon::resolve` aliases (v0.2).
+- Out of scope: `FilamentIcon::resolve` aliases (v0.2), and names relative to the namespace of the file, such as `namespace\Icons\Heroicon::Home`, which only code in Filament's own namespace can use. `PhpString` reports those as dynamic in an icon call.
 
 ## Finding for the open decision
 
