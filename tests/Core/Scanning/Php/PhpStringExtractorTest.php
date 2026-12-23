@@ -266,6 +266,32 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertCount(2, $result->usages);
     }
 
+    public function test_reads_code_points_in_a_prefix(): void
+    {
+        // One prefix for each length UTF-8 has.
+        $extractor = new PhpStringExtractor(new KnownPrefixes(['é', '€', '😀']));
+        $code = '<?php $a = ["\u{e9}-x", "\u{20AC}-x", "\u{1F600}-x", "\u{e9}-{$b}"];';
+
+        $usages = $extractor->extract(new SourceFile('app/a.php', $code))->usages;
+
+        $this->assertSame(['é-x', '€-x', '😀-x', null], array_map(static fn (IconUsage $usage): ?string => $usage->name, $usages));
+    }
+
+    public function test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre(): void
+    {
+        $previousJit = ini_set('pcre.jit', '0');
+        $previousLimit = ini_set('pcre.backtrack_limit', '1');
+
+        try {
+            $usages = $this->usages('$a = ["bi-\x78", "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
+        } finally {
+            ini_set('pcre.jit', (string) $previousJit);
+            ini_set('pcre.backtrack_limit', (string) $previousLimit);
+        }
+
+        $this->assertSame(['1 dynamic "bi-\x78"', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
+    }
+
     private function extractor(): PhpStringExtractor
     {
         return new PhpStringExtractor(new KnownPrefixes(['heroicon', 'bi']));

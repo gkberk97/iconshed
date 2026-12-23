@@ -204,7 +204,7 @@ final readonly class PhpStringExtractor implements Extractor
     {
         $text = $this->textAt($tokens, $index);
 
-        if ($text === null || ! $this->prefixes->startsName($text)) {
+        if ($text === null || ($text !== false && ! $this->prefixes->startsName($text))) {
             return null;
         }
 
@@ -213,6 +213,8 @@ final readonly class PhpStringExtractor implements Extractor
         $isContinued = $tokens->is($last + 1, '.');
 
         return match (true) {
+            // A text that could not be read can be a name: better a usage too many than a missed one.
+            $text === false => [$last, $isContinued],
             $isContinued || (! $isSimple && $last !== $index + 2) => [$last, $isContinued],
             $this->prefixes->isName($text) => $text,
             $this->prefixes->isFragment($text) => [$last, false],
@@ -221,16 +223,17 @@ final readonly class PhpStringExtractor implements Extractor
     }
 
     /**
-     * The value of a string literal up to its first variable, or null if no string starts here.
+     * @return string|false|null The value of a string literal up to its first variable, false if its escapes could
+     *                           not be read, or null if no string starts here.
      */
-    private function textAt(PhpTokens $tokens, int $index): ?string
+    private function textAt(PhpTokens $tokens, int $index): string|false|null
     {
         $token = $tokens->all[$index];
 
         if ($token->is(T_CONSTANT_ENCAPSED_STRING)) {
             $text = substr(ltrim($token->text, 'bB'), 1, -1);
 
-            return str_ends_with($token->text, "'") ? $this->escapes->inSingleQuotes($text) : $this->escapes->inDoubleQuotes($text);
+            return str_ends_with($token->text, "'") ? $this->escapes->inSingleQuotes($text) : $this->escapes->inDoubleQuotes($text) ?? false;
         }
 
         // In a string with variables, a text follows the opening quote but never the closing one.
@@ -241,10 +244,10 @@ final readonly class PhpStringExtractor implements Extractor
         $text = $tokens->all[$index + 1]->text;
 
         return match (true) {
-            ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text),
+            ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text) ?? false,
             // A nowdoc has no escapes.
             str_contains($token->text, "'") => $this->heredocText($tokens, $index),
-            default => $this->escapes->inDoubleQuotes($this->heredocText($tokens, $index)),
+            default => $this->escapes->inDoubleQuotes($this->heredocText($tokens, $index)) ?? false,
         };
     }
 
@@ -259,7 +262,7 @@ final readonly class PhpStringExtractor implements Extractor
 
         if ($closing === $index + 2) {
             // PHP accepts "\r" alone as a line break, as old Mac files have it.
-            $text = (string) preg_replace('/(?:\r\n|\r|\n)$/D', '', $text);
+            $text = substr($text, 0, strlen($text) - (str_ends_with($text, "\r\n") ? 2 : 1));
         }
 
         $marker = $closing === null ? '' : $tokens->all[$closing]->text;
