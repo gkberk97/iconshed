@@ -29,8 +29,8 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private const MAX_BROKEN_BYTES = 8 * 1024;
 
-    /** Memory for each byte of a file. The densest shapes measured, "[];" and "{}" repeated, took 208 (see S-103). */
-    private const MEMORY_BYTES_PER_BYTE = 210;
+    /** Memory for each byte of a file. The densest shape measured, "{}" repeated, took up to 288 at 256 KB (see S-103). */
+    private const MEMORY_BYTES_PER_BYTE = 300;
 
     public function __construct(private KnownPrefixes $prefixes, private MemoryBudget $memory = new MemoryBudget) {}
 

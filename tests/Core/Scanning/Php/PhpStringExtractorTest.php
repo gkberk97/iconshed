@@ -187,18 +187,38 @@ final class PhpStringExtractorTest extends TestCase
 
     public function test_does_not_scan_a_file_that_could_fill_the_memory(): void
     {
-        $code = '<?php '.str_repeat('[];', 30_000)."'bi-x';";
-        $needed = strlen($code) * 210;
         $prefixes = new KnownPrefixes(['bi']);
-        $file = new SourceFile('app/a.php', $code);
+        $file = new SourceFile('app/a.php', '<?php '.str_repeat('[];', 30_000)."'bi-x';");
 
-        $result = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage() + $needed - 1_000_000)))->extract($file);
-        $enough = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage() + $needed + 1_000_000)))->extract($file);
+        $result = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage(true) + 20_000_000)))->extract($file);
+        $enough = (new PhpStringExtractor($prefixes, new MemoryBudget(memory_get_usage(true) + 50_000_000)))->extract($file);
 
         $this->assertSame([], $result->usages);
         $this->assertCount(1, $result->warnings);
         $this->assertStringContainsString('memory_limit', $result->warnings[0]->message);
         $this->assertEquals(new ExtractionResult([IconUsage::exact('bi-x', 'app/a.php', 1)], []), $enough);
+    }
+
+    /**
+     * Just above a power of two PHP doubles its arrays, so these sizes need the most memory for each byte.
+     */
+    public function test_a_dense_file_never_exceeds_a_real_memory_limit(): void
+    {
+        $script = <<<'PHP'
+            require $argv[1];
+            $file = new Iconshed\Core\Scanning\SourceFile('a.php', '<?php '.str_repeat('{}', (int) $argv[2]));
+            $result = (new Iconshed\Core\Scanning\Php\PhpStringExtractor(new Iconshed\Core\Scanning\KnownPrefixes(['bi'])))->extract($file);
+            echo $result->warnings === [] ? 'scanned' : 'skipped';
+            PHP;
+        $outcomes = [];
+
+        foreach ([['12M', 8_200], ['16M', 8_200], ['24M', 8_200], ['20M', 32_800], ['24M', 32_800], ['28M', 32_800], ['48M', 32_800], ['72M', 131_100]] as [$limit, $count]) {
+            $output = [];
+            exec(sprintf('%s -d memory_limit=%s -r %s -- %s %d 2>&1', escapeshellarg(PHP_BINARY), $limit, escapeshellarg($script), escapeshellarg(dirname(__DIR__, 4).'/vendor/autoload.php'), $count), $output);
+            $outcomes[] = "{$limit} ".implode(' ', $output);
+        }
+
+        $this->assertSame(['12M skipped', '16M skipped', '24M scanned', '20M skipped', '24M skipped', '28M skipped', '48M scanned', '72M skipped'], $outcomes);
     }
 
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void

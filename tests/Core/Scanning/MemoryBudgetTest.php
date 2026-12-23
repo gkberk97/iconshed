@@ -11,10 +11,19 @@ final class MemoryBudgetTest extends TestCase
 {
     public function test_counts_the_memory_already_in_use(): void
     {
-        $budget = new MemoryBudget(memory_get_usage() + 10_000_000);
+        $budget = new MemoryBudget(memory_get_usage(true) + 20_000_000);
 
         $this->assertTrue($budget->hasRoomFor(9_000_000));
-        $this->assertFalse($budget->hasRoomFor(11_000_000));
+        $this->assertFalse($budget->hasRoomFor(13_000_000));
+    }
+
+    public function test_counts_memory_php_has_reserved_and_can_give_back(): void
+    {
+        $filler = array_map(static fn (int $size): string => str_repeat('x', 1_000 + $size % 7), range(1, 20_000));
+        $budget = new MemoryBudget(memory_get_usage(true) + 9_000_000);
+        unset($filler);
+
+        $this->assertTrue($budget->hasRoomFor(15_000_000));
     }
 
     public function test_has_room_without_a_limit(): void
