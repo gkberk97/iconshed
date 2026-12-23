@@ -426,6 +426,12 @@ final class PhpIconCallsTest extends TestCase
         yield 'alias of a function' => ["namespace N; use function N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
         yield 'alias of a function in a group' => ["namespace N; use N\\{function A as D}; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
         yield 'alias of a class next to a function in a group' => ["namespace N; use N\\{A as D, function c}; class A { const B = 'x'; } \$a->icon(D::B);", null];
+        yield 'constant with a nowdoc' => ["class A { const B = <<<'X'\nx\nX; } \$a->icon(A::B);", null];
+        yield 'constant with a heredoc after another one' => ["class A { const C = 1, B = <<<X\n  x\n  X; } \$a->icon(A::B);", null];
+        yield 'constant with an empty heredoc' => ["class A { const B = <<<X\nX; } \$a->icon(A::B);", null];
+        yield 'enum case with a nowdoc' => ["enum A: string { case B = <<<'X'\nx\nX; const D = self::B; } \$a->icon(A::B);", null];
+        yield 'constant with a constant in a heredoc' => ["class A { const B = <<<X\n{\$c}\nX; } \$a->icon(A::B);", 'A::B'];
+        yield 'constant with a heredoc and more' => ["class A { const B = <<<X\nx\nX . C; } \$a->icon(A::B);", 'A::B'];
         yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
         yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
         yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];

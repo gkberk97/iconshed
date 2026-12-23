@@ -198,13 +198,9 @@ final class KnownResults
 
     private function isPlainValue(int $start, int $end): bool
     {
-        return match ($end - $start) {
-            2 => $this->tokens->is($start, T_START_HEREDOC) && $this->tokens->is($start + 1, T_END_HEREDOC),
-            1 => $this->tokens->is($start, T_CONSTANT_ENCAPSED_STRING)
-                || $this->isLiteral($this->tokens->all[$start]->text),
-            3 => $this->tokens->is($start, T_START_HEREDOC)
-                ? $this->tokens->is($start + 1, T_ENCAPSED_AND_WHITESPACE)
-                : $this->tokens->is($start + 1, T_DOUBLE_COLON) && $this->constants->has($start),
+        return $this->tokens->isPlainString($start, $end) || match ($end - $start) {
+            1 => $this->isLiteral($this->tokens->all[$start]->text),
+            3 => $this->tokens->is($start + 1, T_DOUBLE_COLON) && $this->constants->has($start),
             default => false,
         };
     }

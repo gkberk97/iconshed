@@ -124,6 +124,20 @@ final readonly class PhpTokens
     }
 
     /**
+     * Whether the range is one string without variables: in quotes, a heredoc or a nowdoc.
+     */
+    public function isPlainString(int $start, int $end): bool
+    {
+        return match ($end - $start) {
+            1 => $this->is($start, T_CONSTANT_ENCAPSED_STRING),
+            // An empty heredoc has no text.
+            2 => $this->is($start, T_START_HEREDOC) && $this->is($start + 1, T_END_HEREDOC),
+            3 => $this->is($start, T_START_HEREDOC) && $this->is($start + 1, T_ENCAPSED_AND_WHITESPACE),
+            default => false,
+        };
+    }
+
+    /**
      * The source code of a range that is not empty, shortened to the given length followed by "...".
      */
     public function source(int $start, int $end, int $maxBytes): string

@@ -221,8 +221,7 @@ final class KnownConstants
                 $equals = $this->tokens->find($from, $to, '=');
 
                 if ($equals !== null) {
-                    $strings[$this->tokens->all[$equals - 1]->text] = $to === $equals + 2
-                        && $this->tokens->is($equals + 1, T_CONSTANT_ENCAPSED_STRING);
+                    $strings[$this->tokens->all[$equals - 1]->text] = $this->tokens->isPlainString($equals + 1, $to);
                 }
             }
 
