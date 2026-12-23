@@ -4,19 +4,19 @@
 
 ## First task: a PHP 8.5 job in CI
 
-Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-103 exist only on PHP 8.5, so the whole CI matrix (PHP 8.2-8.4) never runs them. In `tests/Core/Scanning/Php/PhpIconCallsTest.php`: the pipe `|>` data sets of the dynamic-argument provider, the test `test_a_pipe_outside_the_argument_leaves_it_known` (`#[RequiresPhp]`, reported as skipped), and the data set with a closure as the value of a class constant. The first two cover the pipe search in `KnownResults`; the last covers constants. A regression there would pass CI unnoticed.
+Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-103 exist only on PHP 8.5, so the whole CI matrix (PHP 8.2-8.4) never runs them. In `tests/Core/Scanning/Php/PhpIconCallsTest.php`: the pipe `|>` data sets of the dynamic-argument provider and the test `test_a_pipe_outside_the_argument_leaves_it_known` (`#[RequiresPhp]`, reported as skipped). They cover the pipe search in `KnownResults`. A regression there would pass CI unnoticed.
 
 - Add an `include` entry to the test matrix in `.github/workflows/tests.yml`, as for the Windows job: Ubuntu, PHP 8.5, Laravel 13, `prefer-stable`. Not the whole matrix on 8.5. An `include` entry is part of the `tests` job, which `CI passed` already lists in `needs`; a separate job would have to be added there.
 - Change the CI matrix line in `AGENTS.md` to say so.
 - Before relying on it, check in the `shivammathur/setup-php` docs that the pinned version installs PHP 8.5.
-- Acceptance: in the 8.5 job, `test_a_pipe_outside_the_argument_leaves_it_known` runs, and the job runs the extra 8.5 data sets, so it reports 6 more tests than the PHP 8.4 Ubuntu job with the same Laravel version (as of 2026-12-21). Locally, PHP 8.5.4 with Laravel 13.48, Testbench 11.5 and PHPUnit 13.4 passes all tests (2026-12-21).
+- Acceptance: in the 8.5 job, `test_a_pipe_outside_the_argument_leaves_it_known` runs, and the job runs the extra 8.5 data sets, so it reports 5 more tests than the PHP 8.4 Ubuntu job with the same Laravel version (as of 2026-12-23). Locally, PHP 8.5.4 with Laravel 13.48, Testbench 11.5 and PHPUnit 13.4 passes all tests (2026-12-21).
 
 ## Scope
 
 - `BladeComponent`: `<x-heroicon-o-home />`, `<x-icon name="lucide:house" />` in `*.blade.php`. Blade also takes `:` for the first `-` and whitespace after the `<`, as in `<x:icon` and `< x-icon`.
 - `BladeDirective`: `@svg('heroicon-o-home')` and `svg('...')` in `*.blade.php` and `*.php`.
 - `BladeString`: other quoted names with a known prefix in `*.blade.php`, such as `icon="heroicon-o-home"` ([ADR-0004](../adr/0004-blade-string-extractor.md)).
-- `BladeString` also reports dynamic icons: attributes named `icon` or ending in `icon` with a dynamic value, such as `:icon="$icon"` and `icon="{{ $icon }}"`, and icon calls. Which values are dynamic follows the rules in [S-103](S-103-php-string-extractor.md), so `:icon="'heroicon-o-home'"` and `:icon="Heroicon::OutlinedHome"` are not. In a Blade file, Filament's enum is recognised by the forms listed in [S-104](S-104-filament-enum-extractor.md).
+- `BladeString` also reports dynamic icons: attributes named `icon` or ending in `icon` with a dynamic value, such as `:icon="$icon"` and `icon="{{ $icon }}"`, and icon calls. Which values are dynamic follows the rules in [S-103](S-103-php-string-extractor.md), so `:icon="'heroicon-o-home'"` is not, and with S-104 neither is `:icon="Heroicon::OutlinedHome"`. In a Blade file, Filament's enum is recognised by the forms listed in [S-104](S-104-filament-enum-extractor.md).
 - The scanner removes an exact usage with the same file, line and name as an earlier one, because an extractor cannot see the results of the others.
 - The Blade extractors take `.blade.php` in any letter case: on macOS and Windows Laravel can open `menu.Blade.php` as a view. `PhpString` leaves out only the exact `.blade.php`, so such a file is read by both.
 - Dynamic forms are reported, not resolved: `:name="$icon"`, `name="{{ $icon }}"`, `@svg($icon)`.

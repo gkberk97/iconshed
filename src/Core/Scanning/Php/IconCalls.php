@@ -20,7 +20,7 @@ final readonly class IconCalls
     public function __construct(private PhpTokens $tokens, private StringTexts $texts, private bool $isBroken)
     {
         $this->escapes = new StringEscapes;
-        $this->knownResults = new KnownResults($tokens, new KnownConstants($tokens), new ImportedLiterals($tokens));
+        $this->knownResults = new KnownResults($tokens, new ImportedLiterals($tokens));
     }
 
     /**

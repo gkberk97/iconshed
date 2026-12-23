@@ -23,9 +23,6 @@ final readonly class PhpTokens
 
     public int $count;
 
-    /** @var array<int, int> The "namespace" of each declaration, by its own index. */
-    public array $namespaces;
-
     /** @var array<int, int> Index of the closing bracket or quote by index of the opening one. */
     private array $closings;
 
@@ -37,7 +34,7 @@ final readonly class PhpTokens
      */
     public function __construct(array $tokens, private string $source)
     {
-        [$this->all, $this->namespaces] = $this->nameNamespaces(array_values(array_filter($tokens, static fn (PhpToken $token): bool => ! $token->isIgnorable())));
+        $this->all = array_values(array_filter($tokens, static fn (PhpToken $token): bool => ! $token->isIgnorable()));
         $this->count = count($this->all);
         [$this->closings, $open] = $this->matchPairs();
         $this->nextOpen = array_combine($open, array_slice([...$open, $this->count], 1));
@@ -77,7 +74,7 @@ final readonly class PhpTokens
     /**
      * The next bracket or quote left open after the given one, or the count.
      */
-    public function nextOpenAfter(int $index): int
+    private function nextOpenAfter(int $index): int
     {
         return $this->nextOpen[$index] ?? $this->count;
     }
@@ -159,42 +156,6 @@ final readonly class PhpTokens
         }
 
         return substr($this->source, $from, $cut).'...';
-    }
-
-    /**
-     * Finds the declarations of namespaces and makes a reserved word that names one, as in "namespace List;", a plain
-     * name, so that no other code takes it for the keyword. A method, constant or argument can have the name
-     * "namespace" too; only a declaration starts a statement and ends it, or opens a block, after one name.
-     *
-     * @param  list<PhpToken>  $tokens
-     * @return array{list<PhpToken>, array<int, int>}
-     */
-    private function nameNamespaces(array $tokens): array
-    {
-        $namespaces = [];
-        $isOneOf = static fn (int $index, int ...$ids): bool => ! isset($tokens[$index]) || in_array($tokens[$index]->id, $ids, true);
-
-        foreach ($tokens as $index => $token) {
-            if ($token->id !== T_NAMESPACE
-                || ! $isOneOf($index - 1, ord(';'), ord('{'), ord('}'), ord(':'), T_CLOSE_TAG, T_INLINE_HTML)) {
-                continue;
-            }
-
-            $next = $tokens[$index + 1] ?? null;
-            // In a broken file a string or a bracket can stand in the place of the name.
-            $isNamed = preg_match('/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff\\\\]*$/D', $next->text ?? '') === 1
-                && $isOneOf($index + 2, ord(';'), ord('{'), T_CLOSE_TAG);
-
-            if ($isNamed || $next?->id === ord('{')) {
-                $namespaces[$index] = $index;
-            }
-
-            if ($isNamed && $next !== null && $next->id !== T_NAME_QUALIFIED) {
-                $tokens[$index + 1] = new PhpToken(T_STRING, $next->text, $next->line, $next->pos);
-            }
-        }
-
-        return [$tokens, $namespaces];
     }
 
     /**

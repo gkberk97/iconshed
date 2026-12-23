@@ -7,9 +7,10 @@ namespace Iconshed\Core\Scanning\Php;
 use PhpToken;
 
 /**
- * Decides whether every value an expression can give is written in the same file.
+ * Decides whether every value an expression can give is written in the expression itself.
  *
- * In doubt the answer is no: a wrong yes hides an icon, a wrong no only reports a usage too many.
+ * In doubt the answer is no: a wrong yes hides an icon, a wrong no only reports a usage too many. So no constant is
+ * known, not even one of the same file: which class a name means at runtime depends on imports, guards and other files.
  */
 final class KnownResults
 {
@@ -29,7 +30,6 @@ final class KnownResults
 
     public function __construct(
         private readonly PhpTokens $tokens,
-        private readonly KnownConstants $constants,
         private readonly ImportedLiterals $importedLiterals,
     ) {}
 
@@ -198,11 +198,8 @@ final class KnownResults
 
     private function isPlainValue(int $start, int $end): bool
     {
-        return $this->tokens->isPlainString($start, $end) || match ($end - $start) {
-            1 => $this->isLiteral($this->tokens->all[$start]->text),
-            3 => $this->tokens->is($start + 1, T_DOUBLE_COLON) && $this->constants->has($start),
-            default => false,
-        };
+        return $this->tokens->isPlainString($start, $end)
+            || ($end === $start + 1 && $this->isLiteral($this->tokens->all[$start]->text));
     }
 
     private function isLiteral(string $text): bool

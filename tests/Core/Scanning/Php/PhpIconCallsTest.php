@@ -6,12 +6,8 @@ namespace Iconshed\Tests\Core\Scanning\Php;
 
 use Iconshed\Core\Scanning\IconUsage;
 use Iconshed\Core\Scanning\KnownPrefixes;
-use Iconshed\Core\Scanning\Php\IconCalls;
 use Iconshed\Core\Scanning\Php\PhpStringExtractor;
-use Iconshed\Core\Scanning\Php\PhpTokens;
-use Iconshed\Core\Scanning\Php\StringTexts;
 use Iconshed\Core\Scanning\SourceFile;
-use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
@@ -130,6 +126,7 @@ final class PhpIconCallsTest extends TestCase
             "\$b->c(fn (): ?int => 1) === 'd' ? 'bi-x' : 'bi-y'", "static::isOpen() ? 'bi-x' : 'bi-y'", "\"\$b?\" ? 'x' : 'y'",
             "match (\$b) { 1, 2 => 'bi-x', \$c->d() => null, default => \$e ? 'y' : 'z' }", 'match (true) { default => throw new A($b) }',
             "\$b ? 'bi-x' : throw new A", "<<<'X'\nX",
+            "\$b === A::B ? 'x' : 'y'", "match (A::B) { self::C => 'x', default => 'y' }",
         ];
         $dynamic = [
             '$b', '$this->b', 'b()', 'B::c()', 'self::b()', 'B', "'bi-' . \$b", "'bi-x' . 'y'", '"bi-$b"', "\$b ?? 'bi-x'", "\$b ?: 'bi-x'",
@@ -177,9 +174,37 @@ final class PhpIconCallsTest extends TestCase
     }
 
     #[DataProvider('constants')]
-    public function test_knows_constants_of_the_same_file(string $code, ?string $expression): void
+    public function test_reports_every_constant_and_enum_case_as_dynamic(string $code, string $expression): void
     {
-        $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
+        $this->assertSame([$expression], $this->dynamicUsages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function constants(): iterable
+    {
+        yield 'constant of the same class' => ["class A { const B = 'x'; function c() { \$this->icon(self::B); } }", 'self::B'];
+        yield 'constant that a subclass can override' => ["class A { const B = 'x'; function c() { \$this->icon(static::B); } }", 'static::B'];
+        yield 'constant of a class in the same file' => ["class A { const B = 'x'; } \$a->icon(A::B);", 'A::B'];
+        yield 'constant of a class elsewhere' => ['$a->icon(A::B);', 'A::B'];
+        yield 'constant with a relative name' => ["namespace N; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", 'namespace\\A::B'];
+        yield 'constant in brackets' => ['$a->icon((A::B));', '(A::B)'];
+        yield 'case of an enum in the same file' => ["enum A: string { case B = 'x'; } \$a->icon(A::B);", 'A::B'];
+        yield 'imported case of the enum of Filament' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
+        yield 'case of the enum of Filament with its full name' => ['$a->icon(\Filament\Support\Icons\Heroicon::Home);', '\Filament\Support\Icons\Heroicon::Home'];
+        yield 'result of a ternary' => ["\$a->icon(\$b ? A::B : 'x');", "\$b ? A::B : 'x'"];
+        yield 'result of a match' => ["\$a->icon(match (\$b) { 1 => A::B, default => 'x' });", "match (\$b) { 1 => A::B, default => 'x' }"];
+        yield 'name of a class' => ['$a->icon(A::class);', 'A::class'];
+        yield 'static property' => ['$a->icon(A::$b);', 'A::$b'];
+    }
+
+    public function test_the_name_in_a_constant_is_exact_next_to_its_dynamic_use(): void
+    {
+        $this->assertEquals(
+            [IconUsage::exact('bi-x', 'app/a.php', 1), IconUsage::dynamic('self::B', 'app/a.php', 1)],
+            $this->usages("<?php class A { const B = 'bi-x'; function c() { \$this->icon(self::B); } }"),
+        );
     }
 
     #[RequiresPhp('>= 8.5.0')]
@@ -188,7 +213,7 @@ final class PhpIconCallsTest extends TestCase
         $this->assertSame([], $this->dynamicUsages("\$c = \$d |> f(...); \$a->icon(\$b ? 'x' : 'y'); \$e = \$f |> g(...);"));
     }
 
-    public function test_sees_calls_and_constants_whatever_the_locale(): void
+    public function test_sees_calls_whatever_the_locale(): void
     {
         // In a Turkish locale "I" and "i" are not a pair of cases, which a case-blind pattern would follow.
         $previous = setlocale(LC_ALL, '0');
@@ -199,41 +224,9 @@ final class PhpIconCallsTest extends TestCase
 
         try {
             $this->assertSame(['$b', '$c'], $this->dynamicUsages('$a->navigationIcon($b); $a->ICON($c);'));
-            $this->assertSame([], $this->dynamicUsages("class I { const ICON = 'x'; } \$a->icon(I::ICON);"));
         } finally {
             setlocale(LC_ALL, $previous === false ? 'C' : $previous);
         }
-    }
-
-    /**
-     * The extractor reports every argument of a broken file as dynamic, but the blocks around a class stay sound
-     * on broken code, so that the rule can be relaxed safely.
-     */
-    #[DataProvider('constantsOfBrokenCode')]
-    public function test_knows_constants_of_broken_code_only_outside_blocks(string $code, bool $isKnown): void
-    {
-        $tokens = new PhpTokens(PhpToken::tokenize('<?php '.$code), '<?php '.$code);
-        $calls = new IconCalls($tokens, new StringTexts($tokens), false);
-        $argument = null;
-
-        for ($index = 0; $argument === null && $index < $tokens->count; $index++) {
-            $argument = $calls->argumentAt($index);
-        }
-
-        $this->assertNotNull($argument);
-        $this->assertSame($isKnown, $argument[2] !== null);
-    }
-
-    /**
-     * @return iterable<string, array{string, bool}>
-     */
-    public static function constantsOfBrokenCode(): iterable
-    {
-        yield 'block left open' => ["if (\$b) { class I { const F = 'x'; } \$a->icon(I::F);", false];
-        yield 'end keyword without its block' => ["f(); endif; class I { const F = 'x'; } \$a->icon(I::F);", true];
-        yield 'self in a class left open' => ["class A { const X = 'x'; function f() { \$a->icon(self::X);", false];
-        yield 'import cut short by the next one' => ['use Filament\\Support\\Icons\\Heroicon use A\\B; $a->icon(Heroicon::Home);', false];
-        yield 'block after an end keyword without its block' => ["f(); endif; if (\$b): class I { const F = 'x'; } endif; \$a->icon(I::F);", false];
     }
 
     #[DataProvider('brokenArguments')]
@@ -267,192 +260,6 @@ final class PhpIconCallsTest extends TestCase
         yield 'statement ended by a closing tag in the argument' => ["\$a->icon(\$c ?><?php \$b ? 'x' : 'y');", "\$c ?><?php \$b ? 'x' : 'y'"];
     }
 
-    /**
-     * @return iterable<string, array{string, string|null}>
-     */
-    public static function constants(): iterable
-    {
-        yield 'self' => ["class A { const B = 'x'; function c() { \$this->icon(self::B); } }", null];
-        yield 'self in any case' => ["class A { const B = 'x'; function c() { \$this->icon(SELF::B); } }", null];
-        yield 'class name' => ["\$a->icon(A::B); final class A { private const B = 'x'; }", null];
-        // Before PHP 8.5 a closure cannot be the value of a constant.
-        if (PHP_VERSION_ID >= 80500) {
-            yield 'constant named like a declaration keyword with a closure' => [
-                "class A { const B = 'x'; const TRAIT = static function (\$t) { return \$t->icon(self::B); }; }",
-                null,
-            ];
-        }
-        // Before PHP 8.3 this is a syntax error.
-        if (PHP_VERSION_ID >= 80300) {
-            yield 'constant with a type' => ["class A { const string B = 'x'; function c() { \$this->icon(self::B); } }", null];
-        }
-
-        yield 'second in a list' => ["\$a->icon(A::C); interface A { const B = [1, 2], C = 'x'; }", null];
-        yield 'constant named like a keyword' => ["\$a->icon(A::DEFAULT); trait A { const DEFAULT = 'x'; }", null];
-        yield 'enum case' => ["\$a->icon(A::B); enum A: string { case B = 'x'; }", null];
-        yield 'anonymous class' => ["new class { const B = 'x'; function c() { \$this->icon(self::B); } };", null];
-        yield 'class in a namespace block' => ["namespace N { class A { const B = 'x'; } \$a->icon(A::B); }", null];
-        yield 'two classes' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(A::B); } }", null];
-
-        yield 'constant named like a declaration keyword' => ["class A { const INTERFACE = 'x'; const Z = 'y'; function c() { \$this->icon(self::Z); \$this->icon(self::INTERFACE); } }", null];
-        yield 'method named like a declaration keyword' => ["abstract class A { const Z = 'y'; abstract function trait(); function c() { \$this->icon(self::Z); } }", null];
-        yield 'method with a body named like a declaration keyword' => ["class A { const B = 'x'; function interface() { return \$this->icon(self::B); } }", null];
-        yield 'method returning a reference named like a declaration keyword' => ["class A { const B = 'x'; function &trait() { return \$this->icon(self::B); } }", null];
-        // Two declarations in blocks can both be skipped, as two "if (! class_exists(...))" are.
-        yield 'class declared in two branches' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = 'y'; } } \$a->icon(A::B);", 'A::B'];
-        yield 'class declared in two guarded blocks' => ["if (! class_exists('I')) { class I { const F = 'x'; } } if (! class_exists('I')) { class I { const F = 'y'; } } \$a->icon(I::F);", 'I::F'];
-        yield 'class declared in two branches with another value' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
-        yield 'inner class in the header of another' => [
-            "new class(new class { const B = 'x'; function f() { \$this->icon(self::B); } }) { const B = D; function g() { \$this->icon(self::B); } };",
-            'self::B',
-        ];
-        yield 'closures in brackets' => ["\$x = [f(function () use (\$a) {}), f(function () use (\$a) {})]; \$a->icon(A::B); class A { const B = 'x'; }", null];
-        yield 'class declared once inside a condition' => ["if (! class_exists('I')) { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
-        yield 'class declared inside a function' => ["function f() { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
-        yield 'class declared outside and in a block with another value' => ["class A { const B = 'x'; } if (\$b) { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
-        yield 'class declared outside before a block' => ["class A { const B = 'x'; } if (\$b) { class A { const B = 'y'; } } \$a->icon(A::B);", null];
-        yield 'class declared inside a condition and outside' => ["if (\$b) { class I { const F = 'x'; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class in a named namespace block' => ["namespace A { class I { const F = 'x'; } \$a->icon(I::F); }", null];
-        yield 'class in a qualified namespace block' => ["namespace A\\B { class I { const F = 'x'; } \$a->icon(I::F); }", null];
-        yield 'class declared after a closed block' => ["if (\$b) { f(); } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class declared inside an if of the other syntax' => ["if (! class_exists('I')): class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'class declared inside an else of the other syntax' => ["if (\$b): f(); else: class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'class declared inside loops of the other syntax' => ["while (\$b): foreach (\$c as \$d): for (;;): class I { const F = 'x'; } endfor; endforeach; endwhile; \$a->icon(I::F);", 'I::F'];
-        yield 'class declared inside a switch of the other syntax' => ["switch (\$b): case 1: class I { const F = 'x'; } endswitch; \$a->icon(I::F);", 'I::F'];
-        yield 'class declared inside a declare of the other syntax' => ["declare(ticks=1): class I { const F = 'x'; } enddeclare; \$a->icon(I::F);", 'I::F'];
-        yield 'class declared after an if of the other syntax' => ["if (\$b): f(); endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class declared after a ternary in a condition' => ["if (\$b ? 1 : 2) { f(); } while (\$b) f(); class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class declared inside a function with a return type' => ["function f(): int { class I { const F = 'x'; } } \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword as a method name' => ["if (! class_exists('I')): class H { function endif() {} } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword as a constant name' => ["if (! class_exists('I')): class H { const ENDIF = 1; } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword as an enum case' => ["if (! class_exists('I')): enum H { case EndWhile; } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword as an argument name' => ["if (! class_exists('I')): f(endif: 1); class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword after an object operator' => ["if (! class_exists('I')): \$c->endif; class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'opening keyword as a method name' => ["\$e = \$c ? A::if(\$d) : 'y'; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'opening keyword as a declared method' => ["class H { function if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'end keyword as a trait alias' => ["if (! class_exists('I')): class H { use T { foo as endif; } } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword as a trait alias with a modifier' => ["if (! class_exists('I')): class H { use T { foo as protected endif; } } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword as a class constant' => ["if (! class_exists('I')): echo H::ENDIF; class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword after a block in braces' => ["if (\$b): if (\$c) { f(); } endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'end keyword after an empty else' => ["if (\$b): f(); else: endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        // A closing tag takes the line end after it, so no text stands between it and the next tag.
-        yield 'end keyword right after a closing tag' => ["if (\$b): ?>\n<?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'end keyword after a short echo tag' => ["if (\$b): ?><?= 1 ?><?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'end keyword as a trait alias after a closing tag' => ["if (! class_exists('I')): class H { use T { a as b ?><?php endif as c ?><?php } } class I { const F = 'x'; } endif; \$a->icon(I::F);", 'I::F'];
-        yield 'end keyword after inline text' => ["if (\$b): ?> x <?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'opening keyword as a method declared by reference' => ["class H { function &if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'end keyword before a closing tag' => ["if (\$b): f(); endif ?> <?php class I { const F = 'x'; } \$a->icon(I::F);", null];
-        foreach (['return;', '{ return; }', 'exit;', 'die();', '{ throw new E; }', 'goto end;'] as $exit) {
-            yield "class after a guard with {$exit}" => ["if (class_exists('I')) {$exit} class I { const F = 'x'; } \$a->icon(I::F); end:", 'I::F'];
-        }
-
-        // Each of these names the keyword "function" without the body of one after it.
-        yield 'class after a guard behind a constant named like a declaration' => ["switch (\$b) { case A::FUNCTION: if (class_exists('I')) { return; } } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard behind an argument named like a declaration' => ["if (f(function: 1)) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard in an argument named like a declaration' => ["f(function: class_exists('I') && exit(), b: function () {}); class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard with another relative name' => ["if (class_exists('I')) { namespace\\die(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard behind a function import' => ["use function A\\b; if (class_exists('I')) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard behind a function import ended by a closing tag' => ["use function A\\b ?><?php if (class_exists('I')) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        // PHP 8.4 accepts exit as the name of a function.
-        yield 'class after a guard with a full name' => ["if (class_exists('I')) { \\exit(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard with a full name in capitals' => ["if (class_exists('I')) { \\DIE(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard with a relative name' => ["if (class_exists('I')) { namespace\\exit(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after members named like an exit' => ["class A { const RETURN = 1; function exit() {} } enum E { case Goto; } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        // One usage too many: the end of an arrow function is not looked for.
-        yield 'class after an arrow function that throws' => ["\$c = fn () => throw new E; class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard of the other syntax' => ["if (class_exists('I')): return; endif; class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'class after a guard in a namespace block' => ["namespace A { if (class_exists('A\\I')) { return; } class I { const F = 'x'; } \$a->icon(I::F); }", 'I::F'];
-        yield 'class after a guard that calls a method named like a declaration' => ["if (A::function()) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
-        yield 'self after a guard' => ["if (class_exists('I')) { return; } class I { const F = 'x'; function c() { \$this->icon(self::F); } }", null];
-        yield 'class before a return' => ["class I { const F = 'x'; } \$a->icon(I::F); return;", null];
-        yield 'class before and after a guard' => ["class I { const F = 'x'; } if (\$b) { return; } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class after a function with a return' => ["function f(): int { if (1) { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class after a method with a return' => ["class A { function f() { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class after a closure with a return' => ["\$c = function () use (\$b) { return 1; }; class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class after a method named like an exit' => ["A::return(); A::exit(); class I { const F = 'x'; } \$a->icon(I::F);", null];
-        yield 'class in the global namespace block' => ["namespace { class I { const F = 'x'; } \$a->icon(I::F); }", null];
-        yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
-        yield 'self in an inner class' => ["class A { const B = 'x'; function c() { new class { const B = D; function e() { \$this->icon(self::B); } }; } }", 'self::B'];
-        yield 'self of another class' => ["class A { const B = 'x'; } class C { const B = D; function c() { \$this->icon(self::B); } }", 'self::B'];
-        yield 'self around an anonymous class' => ["class A { const B = D; function c() { new class { const B = 'x'; }; \$this->icon(self::B); } }", 'self::B'];
-        yield 'static can be overridden' => ["class A { const B = 'x'; function c() { \$this->icon(static::B); } }", 'static::B'];
-        yield 'other value' => ["class A { const B = 'x'.C; function c() { \$this->icon(self::B); } }", 'self::B'];
-        yield 'not in the class' => ['class A extends Z { function c() { $this->icon(self::B); } }', 'self::B'];
-        yield 'other class' => ['$a->icon(A::B);', 'A::B'];
-        yield 'case of a switch' => ["class A { function c() { switch (1) { case 1: \$b = 'x'; } \$this->icon(self::b); } }", 'self::b'];
-        yield 'unit enum case' => ['$a->icon(A::B); enum A { case B; }', 'A::B'];
-        yield 'class constant' => ['class A { function c() { $this->icon(self::class); } }', 'self::class'];
-        yield 'static property' => ["class A { const B = 'x'; static \$B; function c() { \$this->icon(self::\$B); } }", 'self::$B'];
-        yield 'imported class with the same name' => ["use M\A; namespace\A::b(); \$a->icon(A::B); class A { const B = 'x'; }", 'A::B'];
-        yield 'class in another namespace' => ["namespace M { class A { const B = 'x'; } } namespace N { \$a->icon(A::B); }", 'A::B'];
-        yield 'argument named class' => ["class A { const B = 'x'; function c() { d(class: 1); if (1) { \$this->icon(self::B); } } }", null];
-        yield 'class name before a block' => ["class A { const B = 'x'; function c() { if (D::class) { \$this->icon(self::B); } } }", null];
-        yield 'trait used by a class' => ["trait A { const B = 'x'; } class C { use A; function c() { \$this->icon(A::B); } }", null];
-        yield 'method named namespace' => ["namespace App; class A { const B = 'x'; function namespace() {} } \$a->icon(A::B);", null];
-        yield 'constant named namespace' => ["namespace App; class A { const B = 'x'; const NAMESPACE = 'y'; } \$a->icon(A::B);", null];
-        yield 'enum case named namespace' => ["namespace App; enum A { const B = 'x'; case Namespace; } \$a->icon(A::B);", null];
-        yield 'trait method renamed to namespace' => ["namespace App; class A { use T { c as namespace; } const B = 'x'; } \$a->icon(A::B);", null];
-        yield 'members named namespace in use' => ["namespace App; class A { const B = 'x'; } A::namespace(); f(A::NAMESPACE); \$c = A::NAMESPACE; f(namespace: 1); \$a->icon(A::B);", null];
-        yield 'method named namespace in a file with two namespaces' => ["namespace M; class A { const B = 'x'; function namespace() {} } namespace N; \$a->icon(A::B);", 'A::B'];
-        yield 'method named namespace before a namespace block without a name' => ["namespace M { class A { const B = 'x'; function namespace() {} } } namespace { \$a->icon(A::B); }", 'A::B'];
-        // PHP 8 takes most reserved words as the name of a namespace.
-        yield 'two namespaces, the first a reserved word' => ["namespace List; class A { const B = 'x'; } namespace N; \$a->icon(A::B);", 'A::B'];
-        yield 'two namespaces, the second a reserved word' => ["namespace M { class A { const B = 'x'; } } namespace Default { \$a->icon(A::B); }", 'A::B'];
-        yield 'two namespaces, both reserved words' => ["namespace Print; class A { const B = 'x'; } namespace Fn; \$a->icon(A::B);", 'A::B'];
-        yield 'two namespaces with qualified names' => ["namespace M\\X; class A { const B = 'x'; } namespace N\\Y; \$a->icon(A::B);", 'A::B'];
-        yield 'global class next to one in a namespace that is a reserved word' => ["namespace List; class A { const B = 'x'; } \$a->icon(\\A::B);", '\\A::B'];
-        yield 'class in a namespace that is a reserved word' => ["namespace List; class A { const B = 'x'; } \$a->icon(A::B);", null];
-        yield 'class in a namespace block that is a reserved word' => ["namespace List { class A { const B = 'x'; } \$a->icon(\\List\\A::B); }", null];
-        yield 'two namespaces, the first in other letters' => ["namespace Ünï; class A { const B = 'x'; } namespace _n; \$a->icon(A::B);", 'A::B'];
-        yield 'two namespaces, the first ended by a closing tag' => ["namespace List ?><?php class A { const B = 'x'; } ?>text<?php namespace N; \$a->icon(A::B);", 'A::B'];
-        yield 'second namespace after a statement' => ["namespace M; class A { const B = 'x'; } c(); namespace N; \$a->icon(A::B);", 'A::B'];
-        yield 'second namespace right after a closing tag' => ["namespace M; class A { const B = 'x'; } ?><?php namespace N; \$a->icon(A::B);", 'A::B'];
-        yield 'second namespace after a label' => ["namespace M; class A { const B = 'x'; } c: namespace N; \$a->icon(A::B);", 'A::B'];
-        yield 'guard in a namespace block named function' => ["namespace Function { if (class_exists('Function\\A')) { return; } class A { const B = 'x'; } \$a->icon(A::B); }", 'A::B'];
-        yield 'guard in a namespace block named class' => ["namespace Class { if (class_exists('Class\\A')) { return; } class A { const B = 'x'; } \$a->icon(A::B); }", 'A::B'];
-        yield 'guard in a namespace block named trait' => ["namespace Trait { if (class_exists('Trait\\A')) { return; } class A { const B = 'x'; } \$a->icon(A::B); }", 'A::B'];
-        yield 'class in a namespace block named namespace' => ["namespace Namespace { class A { const B = 'x'; } \$a->icon(A::B); }", null];
-        yield 'class in a namespace named use' => ["namespace Use; use M\\C; class A { const B = 'x'; } \$a->icon(A::B);", null];
-        yield 'class in a namespace named return' => ["namespace Return; class A { const B = 'x'; } \$a->icon(A::B);", null];
-        yield 'constant named namespace before as' => ["namespace App; class A { const B = 'x'; } foreach (D::NAMESPACE as \$c) {} \$a->icon(A::B);", null];
-        yield 'constant named namespace before an operator' => ["namespace App; class A { const B = 'x'; } \$c = D::NAMESPACE instanceof E; \$a->icon(A::B);", null];
-        yield 'trait method named namespace with an alias' => ["namespace App; class A { use T { c as d; namespace as e; } const B = 'x'; } \$a->icon(A::B);", null];
-        yield 'constant named namespace does not name one' => ["class A { const B = 'x'; } foreach (D::NAMESPACE as \$c) {} \$a->icon(\\as\\A::B);", '\\as\\A::B'];
-        yield 'global name in the global namespace block' => ["namespace { class A { const B = 'x'; } \$a->icon(\\A::B); }", null];
-        yield 'class in a block in the global namespace block' => ["namespace { { class A { const B = 'x'; } } \$a->icon(A::B); }", 'A::B'];
-        yield 'class in a block after a constant named namespace' => ["if (D::NAMESPACE) { class A { const B = 'x'; } } \$a->icon(A::B);", 'A::B'];
-        yield 'alias of a function in a list' => ["namespace N; use function M\\c, N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
-        yield 'alias of a constant in a list' => ["namespace N; use const M\\C, N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
-        yield 'alias of a function' => ["namespace N; use function N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
-        yield 'alias of a function in a group' => ["namespace N; use N\\{function A as D}; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
-        yield 'alias of a class next to a function in a group' => ["namespace N; use N\\{A as D, function c}; class A { const B = 'x'; } \$a->icon(D::B);", null];
-        yield 'constant with a nowdoc' => ["class A { const B = <<<'X'\nx\nX; } \$a->icon(A::B);", null];
-        yield 'constant with a heredoc after another one' => ["class A { const C = 1, B = <<<X\n  x\n  X; } \$a->icon(A::B);", null];
-        yield 'constant with an empty heredoc' => ["class A { const B = <<<X\nX; } \$a->icon(A::B);", null];
-        yield 'enum case with a nowdoc' => ["enum A: string { case B = <<<'X'\nx\nX; const D = self::B; } \$a->icon(A::B);", null];
-        yield 'constant with a constant in a heredoc' => ["class A { const B = <<<X\n{\$c}\nX; } \$a->icon(A::B);", 'A::B'];
-        yield 'constant with a heredoc and more' => ["class A { const B = <<<X\nx\nX . C; } \$a->icon(A::B);", 'A::B'];
-        yield 'enum before its import' => ['namespace N; $a->icon(Heroicon::Home); use Filament\\Support\\Icons\\Heroicon;', 'Heroicon::Home'];
-        yield 'enum between two imports' => ['namespace N; use M\\C; $a->icon(Heroicon::Home); use Filament\\Support\\Icons\\Heroicon;', 'Heroicon::Home'];
-        yield 'enum after a late import' => ['namespace N; c(); use Filament\\Support\\Icons\\Heroicon; $a->icon(Heroicon::Home);', null];
-        yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
-        yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
-        yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];
-        yield 'relative name in the global namespace' => ["class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
-        yield 'relative name next to an import' => ["namespace App; use M\\A; class C { const B = 'x'; } \$a->icon(namespace\\A::B);", 'namespace\\A::B'];
-        yield 'relative name that is also an alias' => ["namespace App; use App\\C as A; class C { const B = 'x'; } \$a->icon(namespace\\A::B);", 'namespace\\A::B'];
-        // Dynamic until the FilamentEnum extractor (S-104) reports the icons of this form.
-        yield 'relative name of the enum of Filament' => ['namespace Filament\\Support; $a->icon(namespace\\Icons\\Heroicon::Home);', 'namespace\\Icons\\Heroicon::Home'];
-        yield 'relative name of a class in a sub-namespace' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\Sub\\A::B);", 'namespace\\Sub\\A::B'];
-        yield 'relative name with two namespaces' => ["namespace App { class A { const B = 'x'; } } namespace N { \$a->icon(namespace\\A::B); }", 'namespace\\A::B'];
-        yield 'full name in the global namespace' => ["class A { const B = 'x'; } \$a->icon(\\A::B);", null];
-        yield 'alias of a class in the file' => ["namespace App; use App\\A as C; class A { const B = 'x'; } \$a->icon(C::B);", null];
-        yield 'full name of a class elsewhere' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\Other\\A::B);", '\\Other\\A::B'];
-        yield 'class of a sub-namespace' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\Sub\\A::B);", '\\App\\Sub\\A::B'];
-        yield 'full name with two namespaces' => ["namespace App { class A { const B = 'x'; } } namespace N { \$a->icon(\\App\\A::B); }", '\\App\\A::B'];
-        yield 'same class name in two namespaces' => ["namespace M { class A { const B = 'x'; } } namespace N { class A { const B = C; } \$a->icon(A::B); }", 'A::B'];
-    }
-
     #[DataProvider('importedLiterals')]
     public function test_a_constant_imported_as_null_true_or_false_is_dynamic(string $code, ?string $expression): void
     {
@@ -479,47 +286,6 @@ final class PhpIconCallsTest extends TestCase
         yield 'other constant' => ['namespace A; use const V\ICON; $a->icon(null);', null];
         yield 'trait before a constant' => ['class A { use T { b as c; } const D = null; function e() { $this->icon(null); } }', null];
         yield 'variables of a closure' => ['$f = function () use ($b) { return null; }; $a->icon(null);', null];
-    }
-
-    #[DataProvider('enums')]
-    public function test_recognises_the_filament_enum_by_its_import(string $code, ?string $expression): void
-    {
-        $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
-    }
-
-    /**
-     * @return iterable<string, array{string, string|null}>
-     */
-    public static function enums(): iterable
-    {
-        yield 'import' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
-        yield 'import ended by a closing tag' => ['use Filament\Support\Icons\Heroicon ?><?php $a->icon(Heroicon::Home);', null];
-        yield 'import with a leading backslash' => ['use \Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
-        yield 'alias' => ['use Filament\Support\Icons\Heroicon as Icon; $a->icon(Icon::Home);', null];
-        yield 'list' => ['use A\B, Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
-        yield 'group' => ["use Filament\Support\Icons\{\n  Other,\n  Heroicon as Icon,\n}; \$a->icon(Icon::Home);", null];
-        yield 'group higher up' => ['use Filament\Support\{Colors\Color, Icons\Heroicon}; $a->icon(Heroicon::Home);', null];
-        yield 'imported namespace' => ['use Filament\Support\Icons; $a->icon(Icons\Heroicon::Home);', null];
-        yield 'full name' => ['$a->icon(\Filament\Support\Icons\Heroicon::Home);', null];
-        yield 'in a ternary' => ['use Filament\Support\Icons\Heroicon; $a->icon($b ? Heroicon::Home : Heroicon::OutlinedHome);', null];
-
-        yield 'no import' => ['$a->icon(Heroicon::Home);', 'Heroicon::Home'];
-        yield 'other enum' => ['use App\Enums\Heroicon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
-        yield 'other name after an alias' => ['use Filament\Support\Icons\Heroicon as Icon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
-        yield 'import in a comment' => ['// use Filament\Support\Icons\Heroicon;'."\n".'$a->icon(Heroicon::Home);', 'Heroicon::Home'];
-        yield 'function import' => ['use function Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
-        yield 'method call' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::from($b));', 'Heroicon::from($b)'];
-        yield 'different imports in two namespaces' => [
-            'namespace M { use Filament\Support\Icons\Heroicon; } namespace N { use App\Heroicon; $a->icon(Heroicon::Home); }',
-            'Heroicon::Home',
-        ];
-        yield 'import in another namespace' => [
-            'namespace M { use Filament\Support\Icons\Heroicon; } namespace N { $a->icon(Heroicon::Home); }',
-            'Heroicon::Home',
-        ];
-        yield 'class constant' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::class);', 'Heroicon::class'];
-        yield 'trait in a class' => ['class C { use Filament\Support\Icons\Heroicon; function c() { $this->icon(Heroicon::Home); } }', 'Heroicon::Home'];
-        yield 'variables of a closure' => ['$f = function () use ($b) {}; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
     }
 
     public function test_names_inside_a_dynamic_argument_are_also_exact(): void

@@ -15,7 +15,7 @@
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
-- `KnownConstants` of S-103 decides only whether an icon call is dynamic. It takes the enum only through an import or a leading `\`, and in a file with several namespaces only through the latter; every other name stays dynamic there. With this card it takes every name this extractor recognises, so that an icon call does not give a dynamic usage in addition.
+- S-103 reports every `X::NAME` that is a result of an icon call as dynamic, also a case of the enum. With this card a known case of the enum, in every form this extractor recognises, is a known result there, so that an icon call does not give a dynamic usage in addition. On the 60 projects this removes 25 dynamic usages that S-103 gives.
 - Out of scope: `FilamentIcon::resolve` aliases (v0.2).
 
 ## Finding for the open decision
@@ -34,7 +34,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 
 - Every enum case maps to the name Filament itself produces.
 - Another class called `Heroicon` is not matched, in PHP and in Blade files.
-- Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition; so does each form the tests of S-103 list as known.
+- Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition.
 - In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
 - An unknown case of the enum gives a dynamic usage and a warning with file and line, not a crash.
 - A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage; so do `H::from($x)` and `H::NoSuchCase` there, and `H::class` gives none.
