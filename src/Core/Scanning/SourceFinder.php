@@ -32,6 +32,8 @@ final readonly class SourceFinder
     {
         $files = [];
         $warnings = [];
+        // Thread-safe builds of PHP answer is_file() and the like from the realpath cache too; see realPath().
+        clearstatcache(true);
 
         foreach ($paths as $path) {
             $found = $this->findIn($root, $path);
@@ -141,9 +143,20 @@ final readonly class SourceFinder
 
         // Trimmed, so that a project at the root of a drive does not end in two separators. Elsewhere than on
         // Windows a backslash is part of a name.
-        $project = rtrim(realpath($root) ?: $root, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR;
+        $project = rtrim($this->realPath($root) ?: $root, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR;
 
-        return ! str_starts_with(realpath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
+        return ! str_starts_with($this->realPath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
+    }
+
+    /**
+     * PHP remembers resolved paths for two minutes and does not notice when another process changes a link on them,
+     * so a link to outside could pass as inside.
+     */
+    private function realPath(string $path): string|false
+    {
+        clearstatcache(true);
+
+        return realpath($path);
     }
 
     /**

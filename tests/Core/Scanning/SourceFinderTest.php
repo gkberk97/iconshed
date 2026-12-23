@@ -233,8 +233,6 @@ final class SourceFinderTest extends TestCase
             if ($reads++ === 0) {
                 unlink($this->project->root.'/app/Link0.php');
                 $this->project->link('app/Link1.php', 'app/Link0.php');
-                // symlink() above cached Link1 as resolved while Link0 was missing; links made by another process would not be.
-                clearstatcache(true);
             }
         };
 
@@ -243,6 +241,68 @@ final class SourceFinderTest extends TestCase
         $this->assertSame([], $found->files);
         $this->assertSame(['app/Link1.php'], $this->warnedFiles($found));
         $this->assertSame(40, $reads);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function repointedDirectories(): iterable
+    {
+        yield 'from inside to outside' => ['project/inside', 'outside', false];
+        yield 'from outside to inside' => ['outside', 'project/inside', true];
+    }
+
+    #[DataProvider('repointedDirectories')]
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_judges_a_link_by_where_a_directory_on_its_path_points_now(string $before, string $after, bool $isFound): void
+    {
+        $this->writeLinkThroughDirectory($before);
+        $finder = new SourceFinder;
+        $root = $this->project->root.'/project';
+
+        $this->assertSame($isFound ? [] : ['app/Linked.php'], $finder->find($root, ['app'])->files);
+        $this->repoint('project/current', $after);
+        $found = $finder->find($root, ['app']);
+
+        $this->assertSame($isFound ? ['app/Linked.php'] : [], $found->files);
+        $this->assertSame($isFound ? [] : ['app/Linked.php'], $this->warnedFiles($found));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_judges_a_link_by_where_a_directory_points_after_the_link_was_read(): void
+    {
+        $this->writeLinkThroughDirectory('project/inside');
+        $root = $this->project->root.'/project';
+        $repoint = function () use ($root): void {
+            // Another path of the same scan can have resolved the directory before it changes.
+            $this->assertSame($root.'/inside/Menu.php', realpath($root.'/current/Menu.php'));
+            $this->repoint('project/current', 'outside');
+        };
+
+        $found = (new SourceFinder($repoint))->find($root, ['app']);
+
+        $this->assertSame([], $found->files);
+        $this->assertSame(['app/Linked.php'], $this->warnedFiles($found));
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_finds_a_linked_file_after_the_link_that_is_the_root_was_repointed(): void
+    {
+        foreach (['one', 'two'] as $release) {
+            $this->project->write("{$release}/app/Menu.php");
+            $this->project->link("{$release}/app/Menu.php", "{$release}/app/Linked.php");
+        }
+
+        $this->project->link('one', 'current');
+        $finder = new SourceFinder;
+        $root = $this->project->root.'/current';
+
+        $this->assertSame(['app/Linked.php', 'app/Menu.php'], $finder->find($root, ['app'])->files);
+        $this->repoint('current', 'two');
+        $found = $finder->find($root, ['app']);
+
+        $this->assertSame(['app/Linked.php', 'app/Menu.php'], $found->files);
+        $this->assertSame([], $found->warnings);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -290,6 +350,30 @@ final class SourceFinderTest extends TestCase
             $this->assertSame(['app/Linked.php', 'app/Menu.php', 'app/Other.php'], $found->files, $projectRoot);
             $this->assertSame([], $found->warnings, $projectRoot);
         }
+    }
+
+    /**
+     * A linked file whose target lies below the linked directory "current" of the project.
+     */
+    private function writeLinkThroughDirectory(string $target): void
+    {
+        $this->project->write('project/inside/Menu.php');
+        $this->project->write('outside/Menu.php');
+        $this->project->write('project/app/.gitkeep');
+        unlink($this->project->root.'/project/app/.gitkeep');
+        $this->project->link($target, 'project/current');
+        $this->project->link('project/current/Menu.php', 'project/app/Linked.php');
+    }
+
+    /**
+     * By another process: PHP's own functions clear the realpath cache and would hide a stale answer.
+     */
+    private function repoint(string $link, string $target): void
+    {
+        $root = $this->project->root;
+        exec('ln -sfn '.escapeshellarg("{$root}/{$target}").' '.escapeshellarg("{$root}/{$link}"), $output, $exitCode);
+
+        $this->assertSame(0, $exitCode);
     }
 
     /**
