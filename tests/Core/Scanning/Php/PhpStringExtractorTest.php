@@ -25,7 +25,7 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertFalse($extractor->supports('resources/views/menu.blade.php'));
         // Where the case of file names does not count, PHP loads such a class too.
         $this->assertTrue($extractor->supports('app/Menu.PHP'));
-        // Laravel knows only ".blade.php" as Blade; any other form is a PHP file and must not be left out.
+        // Only where the case of file names does not count can this be a view. Read as PHP too, it is never left out.
         $this->assertTrue($extractor->supports('resources/views/menu.Blade.php'));
         $this->assertTrue($extractor->supports('resources/views/menu.blade.PHP'));
         $this->assertFalse($extractor->supports('app/menu.js'));

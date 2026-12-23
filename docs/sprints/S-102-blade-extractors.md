@@ -18,6 +18,7 @@ Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-
 - `BladeString`: other quoted names with a known prefix in `*.blade.php`, such as `icon="heroicon-o-home"` ([ADR-0004](../adr/0004-blade-string-extractor.md)).
 - `BladeString` also reports dynamic icons: attributes named `icon` or ending in `icon` with a dynamic value, such as `:icon="$icon"` and `icon="{{ $icon }}"`, and icon calls. Which values are dynamic follows the rules in [S-103](S-103-php-string-extractor.md), so `:icon="'heroicon-o-home'"` and `:icon="Heroicon::OutlinedHome"` are not. In a Blade file, Filament's enum is recognised by the forms listed in [S-104](S-104-filament-enum-extractor.md).
 - The scanner removes an exact usage with the same file, line and name as an earlier one, because an extractor cannot see the results of the others.
+- The Blade extractors take `.blade.php` in any letter case: on macOS and Windows Laravel can open `menu.Blade.php` as a view. `PhpString` leaves out only the exact `.blade.php`, so such a file is read by both.
 - Dynamic forms are reported, not resolved: `:name="$icon"`, `name="{{ $icon }}"`, `@svg($icon)`.
 - Out of scope: rendering, the library component itself.
 
@@ -37,6 +38,7 @@ Dynamic icons in the same 30 projects that only `BladeString` reports: 147 bound
 - Attributes spread over several lines work; the reported line is where the icon name is written, or where the tag or call starts if the usage is dynamic. Two extractors then give the same line for the same name.
 - Usages inside Blade comments are not counted.
 - An exact usage is reported once, even when two extractors could match it. The same name at another place is another usage. This includes `svg('heroicon-o-home')` in a PHP file, which `BladeDirective` and `PhpString` both match. A dynamic usage such as `svg('heroicon-o-'.$name)` can be listed by two extractors; this does not change what `check` and `--prune` decide.
+- `menu.Blade.php` reports the icons of its Blade code.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
 
 ## Tests
