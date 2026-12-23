@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Iconshed\Tests\Core\Scanning;
 
 use ErrorException;
+use Iconshed\Core\Scanning\FilesystemSourceReader;
 use Iconshed\Core\Scanning\FoundSources;
 use Iconshed\Core\Scanning\ScanWarning;
+use Iconshed\Core\Scanning\SourceFile;
 use Iconshed\Core\Scanning\SourceFinder;
 use Iconshed\Tests\Support\TemporaryProject;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -273,19 +275,25 @@ final class SourceFinderTest extends TestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
-    public function test_lists_a_link_whose_target_is_gone_for_a_moment(): void
+    public function test_a_link_whose_target_is_back_when_it_is_read_is_scanned(): void
     {
         $this->project->write('app/Menu.php');
         $this->project->link('app/Menu.php', 'app/Linked.php');
         $target = $this->project->root.'/app/Menu.php';
-        $toggle = static function () use ($target): void {
-            is_file($target) ? rename($target, $target.'.gone') : rename($target.'.gone', $target);
+        $removeTarget = static function () use ($target): void {
+            rename($target, $target.'.gone');
         };
 
-        $found = (new SourceFinder($toggle))->find($this->project->root, ['app/Linked.php']);
+        $found = (new SourceFinder($removeTarget))->find($this->project->root, ['app/Linked.php']);
+        $whileGone = (new FilesystemSourceReader)->read($this->project->root, $found->files[0] ?? '');
+        rename($target.'.gone', $target);
+        $whenBack = (new FilesystemSourceReader)->read($this->project->root, $found->files[0] ?? '');
 
-        $this->assertSame(['app/Linked.php'], $found->files);
         $this->assertSame([], $found->warnings);
+        $this->assertInstanceOf(ScanWarning::class, $whileGone);
+        $this->assertStringContainsString('run the scan again', $whileGone->message);
+        $this->assertInstanceOf(SourceFile::class, $whenBack);
+        $this->assertSame('app/Linked.php', $whenBack->path);
     }
 
     /**

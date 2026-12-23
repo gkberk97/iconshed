@@ -19,6 +19,8 @@ final readonly class FilesystemSourceReader implements SourceReader
 
     private const LINK = 0o120000;
 
+    private const UNREADABLE = 'The file could not be read and was skipped. Check its permissions, or run the scan again if it changed meanwhile.';
+
     /** A harmless change, such as an editor saving the file, is over at the second attempt. */
     private const ATTEMPTS = 2;
 
@@ -83,7 +85,7 @@ final readonly class FilesystemSourceReader implements SourceReader
             OpenedFile::Outside => 'The file is a symbolic link to outside the project and was not scanned.',
             OpenedFile::NotRegular => 'The file is not a regular file, such as a pipe, a device or a directory, and was skipped. Replace it with a PHP file, or leave its folder out of the scanned paths.',
             OpenedFile::Changed => 'The file changed during the scan and was skipped. Run the scan again.',
-            default => 'The file could not be read and was skipped.',
+            default => self::UNREADABLE,
         });
     }
 
@@ -169,7 +171,7 @@ final readonly class FilesystemSourceReader implements SourceReader
     private function sourceFile(string $path, string|false $contents): SourceFile|ScanWarning
     {
         return match (true) {
-            $contents === false => new ScanWarning($path, 'The file could not be read and was skipped.'),
+            $contents === false => new ScanWarning($path, self::UNREADABLE),
             strlen($contents) > SourceFile::MAX_BYTES => new ScanWarning(
                 $path,
                 sprintf('The file is larger than %d KB and was not scanned. Split it, or check its icons by hand.', intdiv(SourceFile::MAX_BYTES, 1024)),

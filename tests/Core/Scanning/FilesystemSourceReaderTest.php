@@ -256,7 +256,7 @@ final class FilesystemSourceReaderTest extends TestCase
             restore_error_handler();
         }
 
-        $this->assertEquals(new ScanWarning('app/Gone.php', 'The file could not be read and was skipped.'), $result);
+        $this->assertEquals(new ScanWarning('app/Gone.php', 'The file could not be read and was skipped. Check its permissions, or run the scan again if it changed meanwhile.'), $result);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]

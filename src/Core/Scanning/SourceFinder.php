@@ -117,7 +117,7 @@ final readonly class SourceFinder
         $entries = scandir($root.'/'.$directory);
 
         if ($entries === false) {
-            return $this->warn($directory, 'The directory could not be read and was skipped.');
+            return $this->warn($directory, 'The directory could not be read and was skipped. Check its permissions, or run the scan again if it changed meanwhile.');
         }
 
         $files = [];
