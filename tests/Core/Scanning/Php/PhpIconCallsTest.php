@@ -279,7 +279,7 @@ final class PhpIconCallsTest extends TestCase
         yield 'method named like a declaration keyword' => ["abstract class A { const Z = 'y'; abstract function trait(); function c() { \$this->icon(self::Z); } }", null];
         yield 'method with a body named like a declaration keyword' => ["class A { const B = 'x'; function interface() { return \$this->icon(self::B); } }", null];
         yield 'method returning a reference named like a declaration keyword' => ["class A { const B = 'x'; function &trait() { return \$this->icon(self::B); } }", null];
-        // Two declarations in blocks can both be skipped, as two "if (! class_exists(...))" are; S-113 tells them apart.
+        // Two declarations in blocks can both be skipped, as two "if (! class_exists(...))" are.
         yield 'class declared in two branches' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = 'y'; } } \$a->icon(A::B);", 'A::B'];
         yield 'class declared in two guarded blocks' => ["if (! class_exists('I')) { class I { const F = 'x'; } } if (! class_exists('I')) { class I { const F = 'y'; } } \$a->icon(I::F);", 'I::F'];
         yield 'class declared in two branches with another value' => ["if (\$b) { class A { const B = 'x'; } } else { class A { const B = C; } } \$a->icon(A::B);", 'A::B'];
@@ -323,6 +323,32 @@ final class PhpIconCallsTest extends TestCase
         yield 'end keyword after inline text' => ["if (\$b): ?> x <?php endif; class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'opening keyword as a method declared by reference' => ["class H { function &if(): int { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'end keyword before a closing tag' => ["if (\$b): f(); endif ?> <?php class I { const F = 'x'; } \$a->icon(I::F);", null];
+        foreach (['return;', '{ return; }', 'exit;', 'die();', '{ throw new E; }', 'goto end;'] as $exit) {
+            yield "class after a guard with {$exit}" => ["if (class_exists('I')) {$exit} class I { const F = 'x'; } \$a->icon(I::F); end:", 'I::F'];
+        }
+
+        // Each of these names the keyword "function" without the body of one after it.
+        yield 'class after a guard behind a constant named like a declaration' => ["switch (\$b) { case A::FUNCTION: if (class_exists('I')) { return; } } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard behind an argument named like a declaration' => ["if (f(function: 1)) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard behind a function import' => ["use function A\\b; if (class_exists('I')) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard behind a function import ended by a closing tag' => ["use function A\\b ?><?php if (class_exists('I')) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        // PHP 8.4 accepts exit as the name of a function.
+        yield 'class after a guard with a full name' => ["if (class_exists('I')) { \\exit(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard with a full name in capitals' => ["if (class_exists('I')) { \\DIE(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard with a relative name' => ["if (class_exists('I')) { namespace\\exit(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after members named like an exit' => ["class A { const RETURN = 1; function exit() {} } enum E { case Goto; } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        // One usage too many: the end of an arrow function is not looked for.
+        yield 'class after an arrow function that throws' => ["\$c = fn () => throw new E; class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard of the other syntax' => ["if (class_exists('I')): return; endif; class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard in a namespace block' => ["namespace A { if (class_exists('A\\I')) { return; } class I { const F = 'x'; } \$a->icon(I::F); }", 'I::F'];
+        yield 'class after a guard that calls a method named like a declaration' => ["if (A::function()) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'self after a guard' => ["if (class_exists('I')) { return; } class I { const F = 'x'; function c() { \$this->icon(self::F); } }", null];
+        yield 'class before a return' => ["class I { const F = 'x'; } \$a->icon(I::F); return;", null];
+        yield 'class before and after a guard' => ["class I { const F = 'x'; } if (\$b) { return; } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class after a function with a return' => ["function f(): int { if (1) { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class after a method with a return' => ["class A { function f() { return 1; } } class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class after a closure with a return' => ["\$c = function () use (\$b) { return 1; }; class I { const F = 'x'; } \$a->icon(I::F);", null];
+        yield 'class after a method named like an exit' => ["A::return(); A::exit(); class I { const F = 'x'; } \$a->icon(I::F);", null];
         yield 'class in the global namespace block' => ["namespace { class I { const F = 'x'; } \$a->icon(I::F); }", null];
         yield 'self outside a class' => ['$a->icon(self::B);', 'self::B'];
         yield 'self in an inner class' => ["class A { const B = 'x'; function c() { new class { const B = D; function e() { \$this->icon(self::B); } }; } }", 'self::B'];
@@ -390,6 +416,7 @@ final class PhpIconCallsTest extends TestCase
     public static function enums(): iterable
     {
         yield 'import' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
+        yield 'import ended by a closing tag' => ['use Filament\Support\Icons\Heroicon ?><?php $a->icon(Heroicon::Home);', null];
         yield 'import with a leading backslash' => ['use \Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];
         yield 'alias' => ['use Filament\Support\Icons\Heroicon as Icon; $a->icon(Icon::Home);', null];
         yield 'list' => ['use A\B, Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', null];

@@ -22,8 +22,7 @@ final class KnownConstants
     /** @var array<int, int|null>|null Position in the classes of the class around each "self", by its index. */
     private ?array $selfClasses = null;
 
-    /** @var array<string, string>|null Full class name by alias, in lower case. */
-    private ?array $imports = null;
+    private ?ClassImports $imports = null;
 
     /** @var array{int, string}|null Number of namespace declarations, and the name of the first, in lower case. */
     private ?array $namespaces = null;
@@ -53,7 +52,7 @@ final class KnownConstants
             return false;
         }
 
-        $fullName = $this->fullName($class);
+        $fullName = ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class);
         $ownName = $fullName === null || $namespaceCount > 1 ? null : $this->nameIn($namespace, $fullName);
 
         // Cases of the enum are the business of the FilamentEnum extractor.
@@ -101,20 +100,21 @@ final class KnownConstants
 
     /**
      * A class declared only inside blocks, such as "if (! class_exists(...))", can come from another file
-     * instead, even when it is declared in two of them: both can be skipped. TODO(S-113): know both branches
-     * of one condition.
+     * instead, even when it is declared in two of them: both can be skipped. So can one after a guard that leaves
+     * the file, such as "if (class_exists(...)) { return; }". TODO(S-113): know both branches of one condition.
      *
      * @return array<string, array<string, bool>>
      */
     private function findClassesByName(): array
     {
         $declarations = [];
-        $isOutsideBlocks = [];
+        $isAlwaysDeclared = [];
         $strings = [];
+        $firstExit = (new FileExits($this->tokens, $this->classBodies()))->first() ?? $this->tokens->count;
 
         foreach ($this->classes ??= $this->findClasses() as $class) {
             $declarations[$class['name']] = ($declarations[$class['name']] ?? 0) + 1;
-            $isOutsideBlocks[$class['name']] = ($isOutsideBlocks[$class['name']] ?? false) || ! $class['isInBlock'];
+            $isAlwaysDeclared[$class['name']] = ($isAlwaysDeclared[$class['name']] ?? false) || (! $class['isInBlock'] && $class['start'] < $firstExit);
 
             foreach (array_keys(array_filter($class['strings'])) as $constant) {
                 $strings[$class['name']][$constant] = ($strings[$class['name']][$constant] ?? 0) + 1;
@@ -122,10 +122,18 @@ final class KnownConstants
         }
 
         foreach ($strings as $name => $counts) {
-            $strings[$name] = array_map(static fn (int $count): bool => $isOutsideBlocks[$name] && $count === $declarations[$name], $counts);
+            $strings[$name] = array_map(static fn (int $count): bool => $isAlwaysDeclared[$name] && $count === $declarations[$name], $counts);
         }
 
         return $strings;
+    }
+
+    /**
+     * @return array<int, int> The end of each class body by its start.
+     */
+    private function classBodies(): array
+    {
+        return array_column($this->classes ??= $this->findClasses(), 'end', 'start');
     }
 
     /**
@@ -158,21 +166,6 @@ final class KnownConstants
         }
 
         return $selfClasses;
-    }
-
-    /**
-     * The name as the imports of the file complete it, or null if they do not mention it.
-     */
-    private function fullName(string $name): ?string
-    {
-        if (str_starts_with($name, '\\')) {
-            return substr($name, 1);
-        }
-
-        [$first, $rest] = [...explode('\\', $name, 2), null];
-        $import = ($this->imports ??= $this->findImports())[$first] ?? null;
-
-        return $import === null || $rest === null ? $import : "{$import}\\{$rest}";
     }
 
     /**
@@ -234,66 +227,5 @@ final class KnownConstants
         }
 
         return $strings;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function findImports(): array
-    {
-        $imports = [];
-        $bodies = array_column($this->classes ??= $this->findClasses(), 'end', 'start');
-        $statementEnds = new TokenSearch($this->tokens, ';', T_USE, ')', ']', '}');
-
-        for ($index = 0; $index < $this->tokens->count; $index++) {
-            // Inside a class, "use" names a trait. A body left open can end where the next one starts.
-            while (isset($bodies[$index])) {
-                $index = $bodies[$index];
-            }
-
-            if (! $this->tokens->is($index, T_USE)) {
-                continue;
-            }
-
-            $end = $statementEnds->from($index + 1) ?? $this->tokens->count;
-
-            // Only a statement ending with ";" or the file imports: a "use" in brackets belongs to a closure,
-            // and one cut short by the next "use" is broken.
-            if ($end < $this->tokens->count && ! $this->tokens->is($end, ';')) {
-                continue;
-            }
-
-            foreach ($this->importedNames($index + 1, $end) as [$alias, $name]) {
-                $imports[$alias] = $name;
-            }
-        }
-
-        return $imports;
-    }
-
-    /**
-     * Reads "A\B", "A\B as C" and "A\{B, C as D}". Imported functions and constants have another form.
-     * A group in a group is a syntax error, and reading one would take time and memory for each level.
-     *
-     * @return list<array{string, string}> Alias and full name.
-     */
-    private function importedNames(int $start, int $end, string $prefix = ''): array
-    {
-        $names = [];
-
-        foreach ($this->tokens->splitAtCommas($start, $end) as [$from, $to]) {
-            $name = strtolower($prefix.ltrim($this->tokens->all[$from]->text, '\\'));
-            $closing = $this->tokens->closingOf($from + 2);
-
-            if ($to === $from + 1) {
-                $names[] = [substr((string) strrchr("\\{$name}", '\\'), 1), $name];
-            } elseif ($to === $from + 3 && $this->tokens->is($from + 1, T_AS)) {
-                $names[] = [strtolower($this->tokens->all[$from + 2]->text), $name];
-            } elseif ($prefix === '' && $this->tokens->is($from + 1, T_NS_SEPARATOR) && $closing !== null) {
-                $names = [...$names, ...$this->importedNames($from + 3, $closing, $name.'\\')];
-            }
-        }
-
-        return $names;
     }
 }
