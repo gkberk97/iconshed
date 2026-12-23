@@ -9,7 +9,7 @@ namespace Iconshed\Core\Scanning\Php;
  */
 final class ClassImports
 {
-    /** @var array<string, string>|null Full class name by alias, in lower case. */
+    /** @var array<string, array{string, int}>|null Full class name and end of the import by alias, in lower case. */
     private ?array $imports = null;
 
     /**
@@ -18,22 +18,29 @@ final class ClassImports
     public function __construct(private readonly PhpTokens $tokens, private readonly array $classBodies) {}
 
     /**
-     * The name as the imports of the file complete it, or null if they do not mention it.
+     * The name as the imports of the file complete it, or null if they do not mention it. An import counts only for
+     * the code after it.
+     *
+     * @param  int  $index  Where the name stands.
      */
-    public function fullName(string $name): ?string
+    public function fullName(string $name, int $index): ?string
     {
         if (str_starts_with($name, '\\')) {
             return substr($name, 1);
         }
 
         [$first, $rest] = [...explode('\\', $name, 2), null];
-        $import = ($this->imports ??= $this->findImports())[$first] ?? null;
+        [$import, $importedAt] = ($this->imports ??= $this->findImports())[$first] ?? [null, 0];
 
-        return $import === null || $rest === null ? $import : "{$import}\\{$rest}";
+        return match (true) {
+            $import === null || $importedAt > $index => null,
+            $rest === null => $import,
+            default => "{$import}\\{$rest}",
+        };
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, array{string, int}>
      */
     private function findImports(): array
     {
@@ -60,7 +67,7 @@ final class ClassImports
             }
 
             foreach ($this->importedNames($index + 1, $end) as [$alias, $name]) {
-                $imports[$alias] = $name;
+                $imports[$alias] = [$name, $end];
             }
         }
 

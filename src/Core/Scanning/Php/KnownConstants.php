@@ -56,7 +56,7 @@ final class KnownConstants
         $isRelative = str_starts_with($class, self::RELATIVE);
         $fullName = $isRelative
             ? ltrim($namespace.'\\'.substr($class, strlen(self::RELATIVE)), '\\')
-            : ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class);
+            : ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class, $index);
         $ownName = $fullName === null || $namespaceCount > 1 ? null : $this->nameIn($namespace, $fullName);
 
         // Cases of the enum are the business of the FilamentEnum extractor. TODO(S-104): relative names too.

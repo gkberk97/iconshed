@@ -432,6 +432,9 @@ final class PhpIconCallsTest extends TestCase
         yield 'enum case with a nowdoc' => ["enum A: string { case B = <<<'X'\nx\nX; const D = self::B; } \$a->icon(A::B);", null];
         yield 'constant with a constant in a heredoc' => ["class A { const B = <<<X\n{\$c}\nX; } \$a->icon(A::B);", 'A::B'];
         yield 'constant with a heredoc and more' => ["class A { const B = <<<X\nx\nX . C; } \$a->icon(A::B);", 'A::B'];
+        yield 'enum before its import' => ['namespace N; $a->icon(Heroicon::Home); use Filament\\Support\\Icons\\Heroicon;', 'Heroicon::Home'];
+        yield 'enum between two imports' => ['namespace N; use M\\C; $a->icon(Heroicon::Home); use Filament\\Support\\Icons\\Heroicon;', 'Heroicon::Home'];
+        yield 'enum after a late import' => ['namespace N; c(); use Filament\\Support\\Icons\\Heroicon; $a->icon(Heroicon::Home);', null];
         yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
         yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
         yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];
