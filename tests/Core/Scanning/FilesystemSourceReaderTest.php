@@ -70,7 +70,7 @@ final class FilesystemSourceReaderTest extends TestCase
     /**
      * @return iterable<string, array{0: list<array{ReadStep, string}>, 1: non-empty-string, 2?: string}>
      */
-    public static function changes(): iterable
+    public static function provideChanges(): iterable
     {
         $linkOutside = 'ln -sfn ../../outside/Menu.php project/app/Menu.php';
         $linkInside = 'ln -sfn Other.php project/app/Menu.php';
@@ -136,7 +136,7 @@ final class FilesystemSourceReaderTest extends TestCase
      * @param  list<array{ReadStep, string}>  $changes  Commands, each run once at its step.
      * @param  non-empty-string  $expected  The contents, or the start of the warning.
      */
-    #[DataProvider('changes')]
+    #[DataProvider('provideChanges')]
     #[RequiresOperatingSystemFamily('Linux')]
     public function test_judges_a_path_that_changes_while_it_is_read(array $changes, string $expected, string $before = 'true'): void
     {
@@ -223,13 +223,13 @@ final class FilesystemSourceReaderTest extends TestCase
     /**
      * @return iterable<string, array{string, string|null}>
      */
-    public static function pathsWithoutInodes(): iterable
+    public static function providePathsWithoutInodes(): iterable
     {
         yield 'file' => ['app/Menu.php', null];
         yield 'link to outside' => ['app/Outside.php', self::OUTSIDE];
     }
 
-    #[DataProvider('pathsWithoutInodes')]
+    #[DataProvider('providePathsWithoutInodes')]
     public function test_checks_only_the_path_where_an_opened_file_cannot_be_identified(string $path, ?string $warning): void
     {
         $this->project->link('outside/Menu.php', 'project/app/Outside.php');

@@ -24,16 +24,15 @@ final readonly class FilesystemSourceReader implements SourceReader
     /** A harmless change, such as an editor saving the file, is over at the second attempt. */
     private const ATTEMPTS = 2;
 
-    private PathResolver $paths;
-
     /**
      * @param  (Closure(ReadStep): void)|null  $beforeStep  A seam for tests that change the path at that moment.
      * @param  (Closure(Status, ReadStep): Status)|null  $changeStatus  A seam for tests of file systems without inodes.
      */
-    public function __construct(private ?Closure $beforeStep = null, private ?Closure $changeStatus = null)
-    {
-        $this->paths = new PathResolver;
-    }
+    public function __construct(
+        private ?Closure $beforeStep = null,
+        private ?Closure $changeStatus = null,
+        private PathResolver $paths = new PathResolver,
+    ) {}
 
     /**
      * A failure is a result here. Its warning must not stop the scan where warnings become exceptions, and "@" does
@@ -73,11 +72,11 @@ final readonly class FilesystemSourceReader implements SourceReader
             }
 
             $opened = $this->identify($handle, $root, $path);
-            $contents = $opened === OpenedFile::InProject ? $this->contentsOf($handle) : false;
+            $contents = $opened === OpenedFile::InProject ? $this->readContents($handle) : false;
             fclose($handle);
 
             if ($opened === OpenedFile::InProject) {
-                return $this->sourceFile($path, $contents);
+                return $this->createSourceFile($path, $contents);
             }
         }
 
@@ -158,7 +157,7 @@ final readonly class FilesystemSourceReader implements SourceReader
     /**
      * @param  resource  $handle
      */
-    private function contentsOf($handle): string|false
+    private function readContents($handle): string|false
     {
         // Some network and FUSE file systems do not wait for a regular file without blocking either, and a
         // read that stops early would look like a whole file.
@@ -180,7 +179,7 @@ final readonly class FilesystemSourceReader implements SourceReader
         return $hasFailed ? false : $contents;
     }
 
-    private function sourceFile(string $path, string|false $contents): SourceFile|ScanWarning
+    private function createSourceFile(string $path, string|false $contents): SourceFile|ScanWarning
     {
         return match (true) {
             $contents === false => new ScanWarning($path, self::UNREADABLE),

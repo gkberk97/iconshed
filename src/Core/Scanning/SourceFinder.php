@@ -22,16 +22,14 @@ final readonly class SourceFinder
     /** A deploy can repoint the link that is the root after it was resolved and before the target is. */
     private const LINK_CHECKS = 2;
 
-    private PathResolver $paths;
-
     /**
      * @param  (Closure(string): void)|null  $beforeReadingLink  Called with each link before it is read; a seam for
      *                                                           tests that change the link at that moment.
      */
-    public function __construct(private ?Closure $beforeReadingLink = null)
-    {
-        $this->paths = new PathResolver;
-    }
+    public function __construct(
+        private ?Closure $beforeReadingLink = null,
+        private PathResolver $paths = new PathResolver,
+    ) {}
 
     /**
      * @param  list<string>  $paths  Files or directories relative to the root.
