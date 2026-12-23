@@ -255,9 +255,9 @@ final class SourceFinderTest extends TestCase
 
     #[DataProvider('vanishingPaths')]
     #[RequiresOperatingSystemFamily('Linux')]
-    public function test_a_link_that_cannot_be_resolved_any_more_is_not_called_a_link_to_outside(string $path): void
+    public function test_leaves_a_link_that_cannot_be_resolved_any_more_to_the_reader(string $path): void
     {
-        // As during a checkout or a deploy: the file was there when the scan saw it.
+        // As during a checkout or a deploy: the target can be back when the file is read.
         $this->project->write('project/app/Menu.php');
         $this->project->link('project/app/Menu.php', 'project/app/Linked.php');
         $vanish = function () use ($path): void {
@@ -268,13 +268,12 @@ final class SourceFinderTest extends TestCase
 
         $found = (new SourceFinder($vanish))->find($this->project->root.'/project', ['app/Linked.php']);
 
-        $this->assertSame([], $found->files);
-        $this->assertSame(['app/Linked.php'], $this->warnedFiles($found));
-        $this->assertStringContainsString('changed during the scan', $found->warnings[0]->message);
+        $this->assertSame(['app/Linked.php'], $found->files);
+        $this->assertSame([], $found->warnings);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
-    public function test_lists_a_link_whose_target_is_back_at_the_second_look(): void
+    public function test_lists_a_link_whose_target_is_gone_for_a_moment(): void
     {
         $this->project->write('app/Menu.php');
         $this->project->link('app/Menu.php', 'app/Linked.php');

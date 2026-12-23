@@ -149,34 +149,33 @@ final readonly class SourceFinder
 
     private function findFile(string $root, string $path): FoundSources
     {
-        $target = is_link($root.'/'.$path) ? $this->targetOf($root, $path) : LinkTarget::Inside;
+        $isOutside = is_link($root.'/'.$path) && $this->leadsOutside($root, $path);
 
-        for ($check = 1; $target !== LinkTarget::Inside && $check < self::LINK_CHECKS; $check++) {
-            $target = $this->targetOf($root, $path);
+        for ($check = 1; $isOutside && $check < self::LINK_CHECKS; $check++) {
+            $isOutside = $this->leadsOutside($root, $path);
         }
 
-        return match ($target) {
-            LinkTarget::Inside => new FoundSources([$path], []),
-            LinkTarget::Outside => $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned.'),
-            LinkTarget::Missing => $this->warn($path, 'The file changed during the scan and was skipped. Run the scan again.'),
-        };
+        return $isOutside
+            ? $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned.')
+            : new FoundSources([$path], []);
     }
 
     /**
      * A link inside the project is followed, also into an excluded directory: someone linked that file on purpose.
-     * Links that form a loop, or are too many, count as outside.
+     * Links that form a loop, or are too many, count as outside. A target or project that is gone since the file was
+     * found, as during a checkout, does not: it can be back when the reader opens the file, which checks the link again.
      */
-    private function targetOf(string $root, string $path): LinkTarget
+    private function leadsOutside(string $root, string $path): bool
     {
         $project = $this->paths->resolve($root);
         $last = $this->lastLinkTarget($root.'/'.$path);
         $target = $this->paths->resolve($last);
 
         if ($project === false || $target === false) {
-            return is_link($last) ? LinkTarget::Outside : LinkTarget::Missing;
+            return is_link($last);
         }
 
-        return $this->paths->isInside($project, $target) ? LinkTarget::Inside : LinkTarget::Outside;
+        return ! $this->paths->isInside($project, $target);
     }
 
     /**
