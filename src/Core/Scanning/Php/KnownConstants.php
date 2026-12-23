@@ -55,14 +55,15 @@ final class KnownConstants
             return false;
         }
 
-        $fullName = str_starts_with($class, self::RELATIVE)
+        $isRelative = str_starts_with($class, self::RELATIVE);
+        $fullName = $isRelative
             ? ltrim($namespace.'\\'.substr($class, strlen(self::RELATIVE)), '\\')
             : ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class);
         $ownName = $fullName === null || $namespaceCount > 1 ? null : $this->nameIn($namespace, $fullName);
 
-        // Cases of the enum are the business of the FilamentEnum extractor.
+        // Cases of the enum are the business of the FilamentEnum extractor, which does not look for relative names.
         return match (true) {
-            $fullName === self::FILAMENT_ENUM => true,
+            $fullName === self::FILAMENT_ENUM && ! $isRelative => true,
             $fullName === null => $this->isStringInClass($class, $constant),
             default => $ownName !== null && $this->isStringInClass($ownName, $constant),
         };
