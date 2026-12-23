@@ -22,11 +22,16 @@ final readonly class SourceFinder
     /** A deploy can repoint the link that is the root after it was resolved and before the target is. */
     private const LINK_CHECKS = 2;
 
+    private PathResolver $paths;
+
     /**
      * @param  (Closure(string): void)|null  $beforeReadingLink  Called with each link before it is read; a seam for
      *                                                           tests that change the link at that moment.
      */
-    public function __construct(private ?Closure $beforeReadingLink = null) {}
+    public function __construct(private ?Closure $beforeReadingLink = null)
+    {
+        $this->paths = new PathResolver;
+    }
 
     /**
      * @param  list<string>  $paths  Files or directories relative to the root.
@@ -35,7 +40,7 @@ final readonly class SourceFinder
     {
         $files = [];
         $warnings = [];
-        // Thread-safe builds of PHP answer is_file() and the like from the realpath cache too; see realPath().
+        // Thread-safe builds of PHP answer is_file() and the like from the realpath cache too; see PathResolver.
         clearstatcache(true);
 
         foreach ($paths as $path) {
@@ -148,30 +153,15 @@ final readonly class SourceFinder
      */
     private function targetOf(string $root, string $path): LinkTarget
     {
-        $project = $this->realPath($root);
+        $project = $this->paths->resolve($root);
         $last = $this->lastLinkTarget($root.'/'.$path);
-        $target = $this->realPath($last);
+        $target = $this->paths->resolve($last);
 
         if ($project === false || $target === false) {
             return is_link($last) ? LinkTarget::Outside : LinkTarget::Missing;
         }
 
-        // Trimmed, so that a project at the root of a drive does not end in two separators. Elsewhere than on
-        // Windows a backslash is part of a name.
-        $isInside = str_starts_with($target, rtrim($project, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR);
-
-        return $isInside ? LinkTarget::Inside : LinkTarget::Outside;
-    }
-
-    /**
-     * PHP remembers resolved paths for two minutes and does not notice when another process changes a link on them,
-     * so a link to outside could pass as inside.
-     */
-    private function realPath(string $path): string|false
-    {
-        clearstatcache(true);
-
-        return realpath($path);
+        return $this->paths->isInside($project, $target) ? LinkTarget::Inside : LinkTarget::Outside;
     }
 
     /**

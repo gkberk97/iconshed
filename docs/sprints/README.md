@@ -17,7 +17,7 @@
 | [S-111](S-111-broken-icon-arguments.md) | Icon arguments in files with a syntax error | S-103 | proposed |
 | [S-112](S-112-text-scan-fallback.md) | Text scan for files the tokenizer cannot read | S-103, S-102, S-104 | proposed |
 | [S-113](S-113-guarded-class-constants.md) | Constants of a class behind a guard | S-103 | proposed |
-| [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | proposed |
+| [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | in review, with S-103 |
 
 Suggested order: S-101, S-109, S-103, S-102, S-104, S-105. S-112 and S-104 must be done before the commands phase: until S-104, a case of Filament's `Heroicon` enum is taken as known by S-103 but reported by no extractor. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
