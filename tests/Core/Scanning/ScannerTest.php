@@ -116,7 +116,7 @@ final class ScannerTest extends TestCase
         unlink($this->project->root.'/app/a.php');
         $this->assertTrue(posix_mkfifo($this->project->root.'/app/a.php', 0o600));
 
-        $this->assertEquals($this->notRegular('app/a.php'), (new FilesystemSourceReader)->read($this->project->root, 'app/a.php'));
+        $this->assertEquals($this->createNotRegularWarning('app/a.php'), (new FilesystemSourceReader)->read($this->project->root, 'app/a.php'));
     }
 
     public function test_reader_skips_a_directory_in_the_place_of_a_file(): void
@@ -130,7 +130,7 @@ final class ScannerTest extends TestCase
         $this->assertSame('app/a.php', $result->file);
     }
 
-    private function notRegular(string $path): ScanWarning
+    private function createNotRegularWarning(string $path): ScanWarning
     {
         return new ScanWarning($path, 'The file is not a regular file, such as a pipe, a device or a directory, and was skipped. Replace it with a PHP file, or leave its folder out of the scanned paths.');
     }
