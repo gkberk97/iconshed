@@ -6,7 +6,7 @@ namespace Iconshed\Core\Scanning;
 
 /**
  * Tells whether a step fits into the memory PHP may use: going over its limit cannot be caught and stops the whole run.
- * A limit outside PHP, such as that of a container, is not seen: set "memory_limit" below it, or pass one here.
+ * A limit outside PHP, such as that of a container, is not seen: set "memory_limit" below it, or pass a limit below it.
  */
 final readonly class MemoryBudget
 {
