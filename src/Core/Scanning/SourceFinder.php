@@ -129,37 +129,38 @@ final readonly class SourceFinder
 
     private function findFile(string $root, string $path): FoundSources
     {
-        return $this->isLinkOutside($root, $path)
-            ? $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned.')
-            : new FoundSources([$path], []);
+        $target = is_link($root.'/'.$path) ? $this->targetOf($root, $path) : LinkTarget::Inside;
+
+        for ($check = 1; $target !== LinkTarget::Inside && $check < self::LINK_CHECKS; $check++) {
+            $target = $this->targetOf($root, $path);
+        }
+
+        return match ($target) {
+            LinkTarget::Inside => new FoundSources([$path], []),
+            LinkTarget::Outside => $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned.'),
+            LinkTarget::Missing => $this->warn($path, 'The file changed during the scan and was skipped. Run the scan again.'),
+        };
     }
 
     /**
      * A link inside the project is followed, also into an excluded directory: someone linked that file on purpose.
-     * A link that cannot be resolved counts as outside.
+     * Links that form a loop, or are too many, count as outside.
      */
-    private function isLinkOutside(string $root, string $path): bool
+    private function targetOf(string $root, string $path): LinkTarget
     {
-        if (! is_link($root.'/'.$path)) {
-            return false;
+        $project = $this->realPath($root);
+        $last = $this->lastLinkTarget($root.'/'.$path);
+        $target = $this->realPath($last);
+
+        if ($project === false || $target === false) {
+            return is_link($last) ? LinkTarget::Outside : LinkTarget::Missing;
         }
 
-        for ($check = 0; $check < self::LINK_CHECKS; $check++) {
-            if ($this->leadsInside($root, $path)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function leadsInside(string $root, string $path): bool
-    {
         // Trimmed, so that a project at the root of a drive does not end in two separators. Elsewhere than on
         // Windows a backslash is part of a name.
-        $project = rtrim($this->realPath($root) ?: $root, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR;
+        $isInside = str_starts_with($target, rtrim($project, self::IS_WINDOWS ? '/\\' : '/').DIRECTORY_SEPARATOR);
 
-        return str_starts_with($this->realPath($this->lastLinkTarget($root.'/'.$path)) ?: '', $project);
+        return $isInside ? LinkTarget::Inside : LinkTarget::Outside;
     }
 
     /**

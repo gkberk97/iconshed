@@ -240,7 +240,37 @@ final class SourceFinderTest extends TestCase
 
         $this->assertSame([], $found->files);
         $this->assertSame(['app/Link1.php'], $this->warnedFiles($found));
+        $this->assertStringContainsString('outside the project', $found->warnings[0]->message);
         $this->assertSame(80, $reads);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function vanishingPaths(): iterable
+    {
+        yield 'target' => ['project/app/Menu.php'];
+        yield 'project root' => ['project'];
+    }
+
+    #[DataProvider('vanishingPaths')]
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_a_link_that_cannot_be_resolved_any_more_is_not_called_a_link_to_outside(string $path): void
+    {
+        // As during a checkout or a deploy: the file was there when the scan saw it.
+        $this->project->write('project/app/Menu.php');
+        $this->project->link('project/app/Menu.php', 'project/app/Linked.php');
+        $vanish = function () use ($path): void {
+            if (file_exists($this->project->root.'/'.$path)) {
+                rename($this->project->root.'/'.$path, $this->project->root.'/gone');
+            }
+        };
+
+        $found = (new SourceFinder($vanish))->find($this->project->root.'/project', ['app/Linked.php']);
+
+        $this->assertSame([], $found->files);
+        $this->assertSame(['app/Linked.php'], $this->warnedFiles($found));
+        $this->assertStringContainsString('changed during the scan', $found->warnings[0]->message);
     }
 
     /**
