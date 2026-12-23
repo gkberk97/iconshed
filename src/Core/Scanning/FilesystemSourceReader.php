@@ -26,14 +26,29 @@ final readonly class FilesystemSourceReader implements SourceReader
 
     /**
      * @param  (Closure(ReadStep): void)|null  $beforeStep  A seam for tests that change the path at that moment.
-     * @param  (Closure(Status): Status)|null  $changeStatus  A seam for tests of file systems without inodes.
+     * @param  (Closure(Status, ReadStep): Status)|null  $changeStatus  A seam for tests of file systems without inodes.
      */
     public function __construct(private ?Closure $beforeStep = null, private ?Closure $changeStatus = null)
     {
         $this->paths = new PathResolver;
     }
 
+    /**
+     * A failure is a result here. Its warning must not stop the scan where warnings become exceptions, and "@" does
+     * not keep it from an error handler.
+     */
     public function read(string $root, string $path): SourceFile|ScanWarning
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return $this->readChecked($root, $path);
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    private function readChecked(string $root, string $path): SourceFile|ScanWarning
     {
         $opened = null;
 
@@ -46,7 +61,7 @@ final readonly class FilesystemSourceReader implements SourceReader
             clearstatcache(true);
             // Opened without waiting ("n"): a named pipe can take the place of the file after discovery,
             // and reading it would wait for a writer forever.
-            $handle = $this->withoutWarnings(static fn () => fopen($root.'/'.$path, 'rbn'));
+            $handle = fopen($root.'/'.$path, 'rbn');
 
             if ($handle === false) {
                 // A file that could be opened before was there.
@@ -88,7 +103,7 @@ final readonly class FilesystemSourceReader implements SourceReader
             return OpenedFile::NotRegular;
         }
 
-        $status = $this->changeStatus?->__invoke($status) ?? $status;
+        $status = $this->changeStatus?->__invoke($status, ReadStep::IdentifyHandle) ?? $status;
         $this->beforeStep?->__invoke(ReadStep::ResolveProject);
         $project = $this->paths->resolve($root);
         $this->beforeStep?->__invoke(ReadStep::ResolvePath);
@@ -108,7 +123,7 @@ final readonly class FilesystemSourceReader implements SourceReader
     {
         $this->beforeStep?->__invoke(ReadStep::CompareFile);
         clearstatcache(true);
-        $found = $this->withoutWarnings(static fn () => lstat($target));
+        $found = lstat($target);
 
         if ($found === false || $this->hasType($found['mode'], self::LINK)) {
             return OpenedFile::Changed;
@@ -118,6 +133,7 @@ final readonly class FilesystemSourceReader implements SourceReader
             return OpenedFile::NotRegular;
         }
 
+        $found = $this->changeStatus?->__invoke($found, ReadStep::CompareFile) ?? $found;
         // Without an inode, as on some network file systems, only the path can be checked: skipping every file
         // there would hide all icons. Accepted by the owner, see S-114.
         $isIdentified = $opened['ino'] !== 0 && $found['ino'] !== 0;
@@ -147,7 +163,7 @@ final readonly class FilesystemSourceReader implements SourceReader
         stream_set_blocking($handle, true);
 
         // One byte more shows a file that is too large.
-        return $this->withoutWarnings(static fn () => stream_get_contents($handle, SourceFile::MAX_BYTES + 1));
+        return stream_get_contents($handle, SourceFile::MAX_BYTES + 1);
     }
 
     private function sourceFile(string $path, string|false $contents): SourceFile|ScanWarning
@@ -165,25 +181,5 @@ final readonly class FilesystemSourceReader implements SourceReader
     private function hasType(int $mode, int $type): bool
     {
         return ($mode & self::FILE_TYPE_MASK) === $type;
-    }
-
-    /**
-     * A failure is a result here. Its warning must not stop the scan where warnings become exceptions, and "@" does
-     * not keep it from an error handler.
-     *
-     * @template T
-     *
-     * @param  Closure(): T  $call
-     * @return T
-     */
-    private function withoutWarnings(Closure $call): mixed
-    {
-        set_error_handler(static fn (): bool => true);
-
-        try {
-            return $call();
-        } finally {
-            restore_error_handler();
-        }
     }
 }

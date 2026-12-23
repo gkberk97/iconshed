@@ -49,7 +49,7 @@ Out of scope: hard links, which cannot be told from ordinary files; linked direc
 
 ## Tests
 
-Reader tests that change links between the steps of the check, through a seam that runs a step of the test between them. Every change a test makes between steps is made by another process, for example through `exec`: PHP's own `unlink`, `rename` and `rmdir` clear the realpath cache and would hide a missing clear. These tests are skipped where links cannot be made or the commands they run are missing, as on Windows. They cover at least:
+Reader tests that change links between the steps of the check, through a seam that runs a step of the test between them. Every change a test makes between steps is made by another process, for example through `exec`: PHP's own `unlink`, `rename` and `rmdir` clear the realpath cache and would hide a missing clear. These tests run on Linux only. They cover at least:
 
 - a file replaced by a link to outside after it was found;
 - the sequence CodeRabbit reported: open while the path links outside, then link it inside before `realpath`, then link the resolved file outside before the next step and leave it so. The first pass ends in Change, the second in Outside;
@@ -69,7 +69,7 @@ S-103.
 
 ## Answers to the open questions
 
-- **A handle that cannot be identified:** only its path is checked, see the scope. Whether PHP on Windows gives an opened file the same device and inode as `lstat` is shown by the Windows job in CI: the tests that read plain and linked files fail there with the "changed during the scan" warning if it does not.
+- **A handle that cannot be identified:** only its path is checked, see the scope. Whether PHP on Windows gives an opened file the same device and inode as `lstat` is shown by the Windows job in CI: `test_php_identifies_an_opened_file_on_this_system` fails there if it gives none, or another one.
 - **Do inodes stay the same between `fstat` and `lstat`?** Yes on each file system measured on 2026-12-23, none with an inode of 0: ext4, WSL's drvfs (`/mnt/c`, 31 files), and in a Docker container with PHP 8.2 the overlay file system (173 files of an image layer and a new file) and a bind mount (31 files).
 
 ## Open questions

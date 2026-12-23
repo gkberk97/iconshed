@@ -106,6 +106,15 @@ final class FilesystemSourceReaderTest extends TestCase
             [[ReadStep::ResolveAgain, 'mv project/app project/real; ln -s real project/app'], [ReadStep::ResolveAgain, 'mv project/real project/last; ln -s last project/real']],
             self::CHANGED,
         ];
+        yield 'link to outside, deleted before the second attempt' => [[[ReadStep::IdentifyHandle, $linkOutside], [ReadStep::Reopen, 'rm project/app/Menu.php']], self::CHANGED];
+        yield 'file saved, then deleted in the second attempt' => [
+            [[ReadStep::CompareFile, 'printf new > project/n; mv project/n project/app/Menu.php'], [ReadStep::ResolvePath, 'rm project/app/Menu.php']],
+            self::CHANGED,
+        ];
+        yield 'file saved, then replaced by a directory in the second attempt' => [
+            [[ReadStep::CompareFile, 'printf new > project/n; mv project/n project/app/Menu.php'], [ReadStep::CompareFile, $makeDirectory]],
+            'The file is not a regular file',
+        ];
         yield 'project gone after the open' => [[[ReadStep::ResolveProject, 'mv project gone']], self::CHANGED];
         yield 'directory in the place of the file' => [[[ReadStep::CompareFile, $makeDirectory]], 'The file is not a regular file'];
         yield 'directory in the place of the file for a moment' => [[[ReadStep::CompareFile, $makeDirectory], [ReadStep::Reopen, $makeFile]], 'new'];
@@ -134,15 +143,28 @@ final class FilesystemSourceReaderTest extends TestCase
         // The realpath cache then holds the paths as they were when the scan began.
         $this->assertIsString(realpath($this->project->root.'/project/app/Menu.php'));
         $this->execute($before);
-        $reader = new FilesystemSourceReader(function (ReadStep $step) use (&$changes): void {
-            if ($changes !== [] && $changes[0][0] === $step) {
-                $this->execute(array_shift($changes)[1]);
-            }
-        });
 
-        $result = $reader->read($this->project->root.'/project', 'app/Menu.php');
+        $result = $this->readWhileChanging($changes);
 
+        $this->assertSame([], $changes, 'A step was not reached.');
         $this->assertStringStartsWith($expected, $result instanceof SourceFile ? $result->contents : $result->message);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_does_not_compare_the_opened_file_with_the_target_of_a_link(): void
+    {
+        // The opened file is the one outside. The path leads to a file inside while it is resolved, but that file is
+        // a link to the opened one while the two are compared.
+        $this->execute('ln -sfn ../../outside/Menu.php project/app/Menu.php');
+        $changes = [
+            [ReadStep::ResolveProject, 'printf other > project/app/Other.php; ln -sfn Other.php project/app/Menu.php'],
+            [ReadStep::CompareFile, 'ln -sfn ../../outside/Menu.php project/app/Other.php'],
+            [ReadStep::ResolveAgain, 'rm project/app/Other.php; printf other > project/app/Other.php'],
+        ];
+
+        $result = $this->readWhileChanging($changes);
+
+        $this->assertEquals(new ScanWarning('app/Menu.php', self::OUTSIDE), $result);
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
@@ -173,6 +195,31 @@ final class FilesystemSourceReaderTest extends TestCase
         $this->assertEquals(new SourceFile('app/Menu.php', 'next'), $reader->read($this->project->root.'/current', 'app/Menu.php'));
     }
 
+    public function test_php_identifies_an_opened_file_on_this_system(): void
+    {
+        // Without this, as could be on Windows, the reader would check only the path and no other test would tell.
+        $file = $this->project->root.'/project/app/Menu.php';
+        $handle = fopen($file, 'rb');
+        $this->assertIsResource($handle);
+        $opened = fstat($handle);
+        fclose($handle);
+        $found = lstat($file);
+
+        $this->assertIsArray($opened);
+        $this->assertIsArray($found);
+        $this->assertNotSame(0, $opened['ino']);
+        $this->assertSame([$opened['dev'], $opened['ino']], [$found['dev'], $found['ino']]);
+    }
+
+    public function test_the_same_inode_on_another_device_is_another_file(): void
+    {
+        $reader = new FilesystemSourceReader(changeStatus: static fn (array $status, ReadStep $step): array => $step === ReadStep::IdentifyHandle
+            ? ['dev' => $status['dev'] + 1] + $status
+            : $status);
+
+        $this->assertWarns(self::CHANGED, $reader);
+    }
+
     /**
      * @return iterable<string, array{string, string|null}>
      */
@@ -186,10 +233,15 @@ final class FilesystemSourceReaderTest extends TestCase
     public function test_checks_only_the_path_where_an_opened_file_cannot_be_identified(string $path, ?string $warning): void
     {
         $this->project->link('outside/Menu.php', 'project/app/Outside.php');
-        // The device alone tells nothing.
-        $reader = new FilesystemSourceReader(changeStatus: static fn (array $status): array => ['dev' => 0, 'ino' => 0] + $status);
 
-        $warning === null ? $this->assertReads('inside', $reader, $path) : $this->assertWarns($warning, $reader, $path);
+        foreach ([ReadStep::IdentifyHandle, ReadStep::CompareFile] as $withoutInode) {
+            // The device alone tells nothing.
+            $reader = new FilesystemSourceReader(changeStatus: static fn (array $status, ReadStep $step): array => $step === $withoutInode
+                ? ['dev' => 0, 'ino' => 0] + $status
+                : $status);
+
+            $warning === null ? $this->assertReads('inside', $reader, $path) : $this->assertWarns($warning, $reader, $path);
+        }
     }
 
     public function test_a_failure_does_not_reach_an_error_handler(): void
@@ -205,6 +257,48 @@ final class FilesystemSourceReaderTest extends TestCase
         }
 
         $this->assertEquals(new ScanWarning('app/Gone.php', 'The file could not be read and was skipped.'), $result);
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function test_open_basedir_gives_warnings_and_does_not_stop_the_scan(): void
+    {
+        // In a process of its own, since the setting cannot be taken back. Its handler throws, as an application's can.
+        $this->project->write('project/app/Swapped.php', 'inside');
+        $this->execute('ln -s ../../outside/Menu.php project/app/Outside.php');
+        $script = <<<'PHP'
+            [, $autoload, $root] = $argv;
+            require $autoload;
+            $reader = new Iconshed\Core\Scanning\FilesystemSourceReader(static function (Iconshed\Core\Scanning\ReadStep $step) use ($root): void {
+                if ($step === Iconshed\Core\Scanning\ReadStep::IdentifyHandle && ! is_link("{$root}/app/Swapped.php")) {
+                    unlink("{$root}/app/Swapped.php");
+                    exec('ln -s ../../outside/Menu.php '.escapeshellarg("{$root}/app/Swapped.php"));
+                }
+            });
+            ini_set('open_basedir', $root.PATH_SEPARATOR.dirname($autoload, 2));
+            set_error_handler(static function (int $level, string $message): never { throw new ErrorException($message); });
+            echo $reader->read($root, 'app/Swapped.php')->message, "\n";
+            $found = (new Iconshed\Core\Scanning\SourceFinder)->find($root, ['app']);
+            echo implode(',', $found->files), "\n", implode(',', array_map(static fn ($warning) => $warning->file, $found->warnings));
+            PHP;
+        $autoload = dirname(__DIR__, 3).'/vendor/autoload.php';
+
+        exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $script, '--', $autoload, $this->project->root.'/project'])).' 2>&1', $output);
+
+        $this->assertSame([self::CHANGED, 'app/Menu.php', 'app/Outside.php,app/Swapped.php'], $output);
+    }
+
+    /**
+     * @param  list<array{ReadStep, string}>  $changes  The ones that ran are taken off.
+     */
+    private function readWhileChanging(array &$changes): SourceFile|ScanWarning
+    {
+        $reader = new FilesystemSourceReader(function (ReadStep $step) use (&$changes): void {
+            if ($changes !== [] && $changes[0][0] === $step) {
+                $this->execute(array_shift($changes)[1]);
+            }
+        });
+
+        return $reader->read($this->project->root.'/project', 'app/Menu.php');
     }
 
     private function execute(string $command): void

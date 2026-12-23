@@ -38,6 +38,22 @@ final readonly class SourceFinder
      */
     public function find(string $root, array $paths): FoundSources
     {
+        // A failure is a result here. Its warning must not stop the scan where warnings become exceptions, and "@"
+        // does not keep it from an error handler.
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return $this->findAll($root, $paths);
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    private function findAll(string $root, array $paths): FoundSources
+    {
         $files = [];
         $warnings = [];
         // Thread-safe builds of PHP answer is_file() and the like from the realpath cache too; see PathResolver.
@@ -98,8 +114,7 @@ final readonly class SourceFinder
 
     private function walk(string $root, string $directory): FoundSources
     {
-        // Silenced because an unreadable directory is reported as a scan warning.
-        $entries = @scandir($root.'/'.$directory);
+        $entries = scandir($root.'/'.$directory);
 
         if ($entries === false) {
             return $this->warn($directory, 'The directory could not be read and was skipped.');
@@ -172,7 +187,8 @@ final readonly class SourceFinder
     {
         for ($hops = 0; $hops < self::MAX_LINK_HOPS && is_link($link); $hops++) {
             $this->beforeReadingLink?->__invoke($link);
-            $target = $this->readLink($link);
+            // The link can have been replaced since is_link(); the path is then checked as it is now.
+            $target = readlink($link);
 
             if ($target === false) {
                 break;
@@ -183,22 +199,6 @@ final readonly class SourceFinder
         }
 
         return $link;
-    }
-
-    /**
-     * The link can have been replaced since is_link(); the loop then ends at that path, which is checked as it is
-     * now. Its warning must not stop the scan where warnings become exceptions, and "@" does not keep it from an
-     * error handler.
-     */
-    private function readLink(string $link): string|false
-    {
-        set_error_handler(static fn (): bool => true);
-
-        try {
-            return readlink($link);
-        } finally {
-            restore_error_handler();
-        }
     }
 
     private function isExcluded(string $root, string $path): bool

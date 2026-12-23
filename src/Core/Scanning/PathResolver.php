@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Iconshed\Core\Scanning;
 
 /**
- * Resolves paths as they are now and tells whether they lie in the project.
+ * Resolves paths as they are now and tells whether they lie in the project. Its warnings are the caller's to silence.
  */
+// standards-exception(no early abstraction): the finder and the reader must apply the same security rule, S-114
 final readonly class PathResolver
 {
     private const IS_WINDOWS = PHP_OS_FAMILY === 'Windows';
