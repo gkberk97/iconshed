@@ -13,8 +13,9 @@ final readonly class MemoryBudget
     private const RESERVE_BYTES = 8 * 1024 * 1024;
 
     /**
-     * @param  int|null  $limitBytes  A limit below the "memory_limit" of PHP. That one always counts too, as it is when
-     *                                asked, since PHP stops the run at it whatever is allowed here.
+     * @param  int|null  $limitBytes  A limit besides the "memory_limit" of PHP; null or not positive for none. The lower
+     *                                one counts, and that of PHP as it is when asked: PHP stops the run at it whatever
+     *                                is allowed here.
      */
     public function __construct(private ?int $limitBytes = null) {}
 
