@@ -6,12 +6,13 @@ Requested by the owner on 2026-12-21, while reviewing [S-103](S-103-php-string-e
 
 ## Scope
 
-S-103 skips two kinds of files with a warning, because `PhpToken::tokenize` can stop the whole run on them:
+S-103 skips three kinds of files with a warning, because `PhpToken::tokenize` can stop the whole run on them:
 
 - **Files above 512 KB.** Their tokens can fill the memory, which PHP cannot catch: a 1.4 MB data file went over a limit of 128 MB. The reader does not read past 512 KB; the limit also applies to the Blade files of S-102.
 - **Files with a syntax error above 8 KB.** The tokenizer takes time that grows with the square of the closing brackets that do not match: 3.3 s for 16 KB of unmatched `)`, and on 512 KB of `(}` over 15 minutes or a crash.
+- **Files up to 512 KB whose tokens may not fit into the memory left.** S-103 estimates it before it reads the tokens. The text scan needs far less memory, but it has to stay within `memory_limit` too; a file that does not fit even so keeps the warning.
 
-A third kind is read but loses names: **a broken file with an unclosed or misplaced quote or comment**. Each of these reports nothing today, not even the quoted name:
+A fourth kind is read but loses names: **a broken file with an unclosed or misplaced quote or comment**. Each of these reports nothing today, not even the quoted name:
 
 - `$x = 'oops; $a->icon('heroicon-o-home');`: the next quote closes the string, so the name is read as bare words.
 - `$x = 'oops;` + newline + `$a->icon('heroicon-o-home');` + newline + `$c = d';`: every quote is closed, but the wrong ones are paired.
@@ -96,14 +97,15 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 - A 600 KB file reports `heroicon-o-home` and a dynamic usage for each of `['heroicon-o-home', 'x'][$a] . $b`, `match ($a) { 1 => 'heroicon-o-home' } . $b` and `($a ? 'heroicon-o-home' : $c) . $b`, also with 300 bytes between the name and the closing bracket, and only the name for `['heroicon-o-home', $a];` above the line `$c = f($a) . $b;`.
 - `$x = 'oops; $a->icon('heroicon-o-' . $type);` reports a dynamic usage.
 - A file above 8 KB with a syntax error reports a dynamic usage for `$a->{$side.'getIcon'}($value)`, for `$a->{$side.'favicon'}($value)`, for `$a->{"\x69con"}($value)` for `$a->{"pre\x66ixIcon"}($value)` and for `$a->{'bi-icon'}($value)` with the prefix `bi`, once each, and none for `$a->getIcon($value)`. A broken file up to 8 KB with the first of them reports it once.
-- Each input of the third kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports a dynamic usage for the call found as text, and the warning that blocks pruning.
+- Each input of the fourth kind reports `heroicon-o-home`, with the same warning. `/* oops $a->icon($name);` reports a dynamic usage for the call found as text, and the warning that blocks pruning.
 - A file above the new upper limit still gets a warning and is not read.
 - Time and peak memory for the largest allowed file are measured with both readings, at least for an icon list, for escapes only, for names with escapes for `bi-a/*` repeated, for icon calls, `svg(` and the start of a library component repeated, and for line breaks only with one name, whose list of line starts takes memory, and are within the design's targets.
-- Results for files without a syntax error, up to 512 KB, do not change.
+- A valid file below 512 KB that S-103 skips for memory reports its quoted names, such as `heroicon-o-home`, with the warning that blocks pruning.
+- Results for files without a syntax error, up to 512 KB, that S-103 scans do not change.
 
 ## Tests
 
-Extractor tests for a large file, a broken file above 8 KB and a file above the new upper limit, with names in strings and comments, and one for each input of the third kind. `PhpStringExtractorTest::test_warns_about_a_syntax_error_and_still_finds_icons` expects no usage for a name in a comment of a broken file; under this card the name is reported, so that expectation changes by design. Reader tests for the new upper limit.
+Extractor tests for a large file, a file skipped for memory, a broken file above 8 KB and a file above the new upper limit, with names in strings and comments, and one for each input of the fourth kind. `PhpStringExtractorTest::test_warns_about_a_syntax_error_and_still_finds_icons` expects no usage for a name in a comment of a broken file; under this card the name is reported, so that expectation changes by design. Reader tests for the new upper limit.
 
 ## Dependencies
 
