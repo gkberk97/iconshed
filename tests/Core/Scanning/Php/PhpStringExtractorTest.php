@@ -390,6 +390,44 @@ final class PhpStringExtractorTest extends TestCase
         }
     }
 
+    /**
+     * The prefix holds the line break, since only the start of a text decides whether it is a name.
+     */
+    #[DataProvider('lineBreaks')]
+    public function test_removes_the_indentation_after_every_line_break(string $break): void
+    {
+        $extractor = new PhpStringExtractor(new KnownPrefixes(["a{$break}b"]));
+
+        foreach (['X', "'X'"] as $marker) {
+            // The second line has two spaces more than the marker, and PHP keeps those.
+            foreach (['  b-x' => ["a{$break}b-x"], '    b-x' => []] as $line => $expected) {
+                $code = "<?php \$a = <<<{$marker}{$break}  a{$break}{$line}{$break}  X;";
+                $usages = $extractor->extract(new SourceFile('a.php', $code))->usages;
+
+                $this->assertSame($expected, array_map(static fn (IconUsage $usage): ?string => $usage->name, $usages));
+            }
+        }
+    }
+
+    public function test_removes_the_spaces_of_a_blank_line_shorter_than_the_indentation(): void
+    {
+        $extractor = new PhpStringExtractor(new KnownPrefixes(["a\n\nb"]));
+
+        $usages = $extractor->extract(new SourceFile('a.php', "<?php \$a = <<<X\n  a\n \n  b-x\n  X;"))->usages;
+
+        $this->assertSame(["a\n\nb-x"], array_map(static fn (IconUsage $usage): ?string => $usage->name, $usages));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function lineBreaks(): iterable
+    {
+        yield 'linux' => ["\n"];
+        yield 'windows' => ["\r\n"];
+        yield 'old mac' => ["\r"];
+    }
+
     public function test_keeps_the_backslash_before_a_quote_in_a_heredoc(): void
     {
         // PHP removes it in quotes only. No real set has such a prefix.

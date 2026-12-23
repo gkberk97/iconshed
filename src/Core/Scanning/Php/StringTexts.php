@@ -58,21 +58,23 @@ final readonly class StringTexts
         }
 
         $marker = $closing === null ? '' : $this->tokens->all[$closing]->text;
-        $indentation = substr($marker, 0, strspn($marker, " \t"));
+        $indentation = strspn($marker, " \t");
 
-        if ($indentation === '') {
+        if ($indentation === 0) {
             return $text;
         }
 
-        // String operations, not a pattern built from the indentation: PCRE refuses one that long.
-        $lines = explode("\n", $text);
+        // String operations, not a pattern: PCRE refuses an indentation that is very long.
+        $unindented = '';
 
-        foreach ($lines as $number => $line) {
-            if (str_starts_with($line, $indentation)) {
-                $lines[$number] = substr($line, strlen($indentation));
-            }
+        for ($offset = 0; $offset < strlen($text); $offset += $length) {
+            // A blank line can have less than the whole indentation.
+            $offset += strspn($text, " \t", $offset, $indentation);
+            // Up to and with the line break. After the "\r" of "\r\n", the "\n" is a line without indentation.
+            $length = strcspn($text, "\r\n", $offset) + 1;
+            $unindented .= substr($text, $offset, $length);
         }
 
-        return implode("\n", $lines);
+        return $unindented;
     }
 }
