@@ -46,7 +46,8 @@ final class ClassImports
                 $index = $this->classBodies[$index];
             }
 
-            if (! $this->tokens->is($index, T_USE)) {
+            // "use function A, B as C" and "use const" import no classes, whatever the names look like.
+            if (! $this->tokens->is($index, T_USE) || $this->tokens->is($index + 1, T_FUNCTION, T_CONST)) {
                 continue;
             }
 

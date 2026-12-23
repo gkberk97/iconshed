@@ -421,6 +421,11 @@ final class PhpIconCallsTest extends TestCase
         yield 'global name in the global namespace block' => ["namespace { class A { const B = 'x'; } \$a->icon(\\A::B); }", null];
         yield 'class in a block in the global namespace block' => ["namespace { { class A { const B = 'x'; } } \$a->icon(A::B); }", 'A::B'];
         yield 'class in a block after a constant named namespace' => ["if (D::NAMESPACE) { class A { const B = 'x'; } } \$a->icon(A::B);", 'A::B'];
+        yield 'alias of a function in a list' => ["namespace N; use function M\\c, N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
+        yield 'alias of a constant in a list' => ["namespace N; use const M\\C, N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
+        yield 'alias of a function' => ["namespace N; use function N\\A as D; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
+        yield 'alias of a function in a group' => ["namespace N; use N\\{function A as D}; class A { const B = 'x'; } \$a->icon(D::B);", 'D::B'];
+        yield 'alias of a class next to a function in a group' => ["namespace N; use N\\{A as D, function c}; class A { const B = 'x'; } \$a->icon(D::B);", null];
         yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
         yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
         yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];
