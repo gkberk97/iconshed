@@ -13,6 +13,9 @@ final class KnownConstants
 {
     private const FILAMENT_ENUM = 'filament\support\icons\heroicon';
 
+    /** Starts a name in the namespace of the file, which no import changes. */
+    private const RELATIVE = 'namespace\\';
+
     /** @var list<array{name: string, start: int, end: int, isInBlock: bool, strings: array<string, bool>}>|null Classes by start of the body; "strings" tells which constants are plain strings. */
     private ?array $classes = null;
 
@@ -52,7 +55,9 @@ final class KnownConstants
             return false;
         }
 
-        $fullName = ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class);
+        $fullName = str_starts_with($class, self::RELATIVE)
+            ? ltrim($namespace.'\\'.substr($class, strlen(self::RELATIVE)), '\\')
+            : ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class);
         $ownName = $fullName === null || $namespaceCount > 1 ? null : $this->nameIn($namespace, $fullName);
 
         // Cases of the enum are the business of the FilamentEnum extractor.

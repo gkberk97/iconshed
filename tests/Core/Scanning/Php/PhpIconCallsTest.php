@@ -78,6 +78,13 @@ final class PhpIconCallsTest extends TestCase
         yield 'quoted name in braces inside braces' => ["\$a->{\$b->{'icon'}}(\$c);", null];
 
         yield 'quoted getter in braces' => ["\$a->{'getIcon'}(\$b);", null];
+        yield 'quoted getter in brackets in braces' => ["\$a->{(('getIcon'))}(\$b);", null];
+        yield 'quoted favicon in brackets in braces' => ["\$a->{('favicon')}(\$b);", null];
+        yield 'getter in a heredoc in braces' => ["\$a->{<<<X\n  getIcon\n  X}(\$b);", null];
+        yield 'getter in a nowdoc in brackets in braces' => ["\$a->{(<<<'X'\ngetIcon\nX)}(\$b);", null];
+        yield 'part of a name in brackets in braces that is a getter alone' => ["\$a->{(\$b.'getIcon')}(\$c);", '$c'];
+        yield 'part of a name in two brackets in braces that is a getter alone' => ["\$a->{(\$b).('getIcon')}(\$c);", '$c'];
+        yield 'part of a name in a heredoc in braces that is a getter alone' => ["\$a->{<<<X\n{\$b}getIcon\nX}(\$c);", '$c'];
         yield 'variable in braces' => ['$a->{$icon}($b);', null];
         yield 'property in braces with brackets in its name' => ["\$a->{'icon'.(\$b)};", null];
         yield 'quoted property' => ["\$a->{'icon'} = (\$b);", null];
@@ -377,6 +384,12 @@ final class PhpIconCallsTest extends TestCase
         yield 'class name before a block' => ["class A { const B = 'x'; function c() { if (D::class) { \$this->icon(self::B); } } }", null];
         yield 'trait used by a class' => ["trait A { const B = 'x'; } class C { use A; function c() { \$this->icon(A::B); } }", null];
         yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
+        yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
+        yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];
+        yield 'relative name in the global namespace' => ["class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
+        yield 'relative name next to an import' => ["namespace App; use M\\A; class C { const B = 'x'; } \$a->icon(namespace\\A::B);", 'namespace\\A::B'];
+        yield 'relative name of a class in a sub-namespace' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\Sub\\A::B);", 'namespace\\Sub\\A::B'];
+        yield 'relative name with two namespaces' => ["namespace App { class A { const B = 'x'; } } namespace N { \$a->icon(namespace\\A::B); }", 'namespace\\A::B'];
         yield 'full name in the global namespace' => ["class A { const B = 'x'; } \$a->icon(\\A::B);", null];
         yield 'alias of a class in the file' => ["namespace App; use App\\A as C; class A { const B = 'x'; } \$a->icon(C::B);", null];
         yield 'full name of a class elsewhere' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\Other\\A::B);", '\\Other\\A::B'];

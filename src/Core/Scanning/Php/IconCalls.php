@@ -75,6 +75,13 @@ final readonly class IconCalls
      */
     private function hasIconName(int $start, int $end): bool
     {
+        while ($this->tokens->is($start, '(') && $this->tokens->closingOf($start) === $end - 1) {
+            [$start, $end] = [$start + 1, $end - 1];
+        }
+
+        $isHeredoc = $this->tokens->is($start, T_START_HEREDOC) && $this->tokens->closingOf($start) === $end - 1;
+        $isWhole = $end - $start === ($isHeredoc ? 3 : 1);
+
         for ($index = $start; $index < $end; $index++) {
             if ($this->tokens->is($index, '{') && $this->isMember($index)) {
                 $index = $this->tokens->closingOf($index) ?? $end;
@@ -84,13 +91,13 @@ final readonly class IconCalls
             $name = match (true) {
                 $text === null => '',
                 $this->tokens->is($index, T_CONSTANT_ENCAPSED_STRING) => $this->escapes->inLiteral($text),
-                // The line break before the end of a heredoc is not part of it.
-                $this->tokens->is($index, T_ENCAPSED_AND_WHITESPACE) => $this->escapes->inDoubleQuotes(rtrim($text, "\r\n")),
+                // The indentation of a heredoc and the line break before its end are not part of it.
+                $this->tokens->is($index, T_ENCAPSED_AND_WHITESPACE) => $this->escapes->inDoubleQuotes(trim($text)),
                 default => '',
             };
 
             // A name that could not be read can be one: better a usage too many than a missed one.
-            if ($name === null || ($start + 1 === $end ? $this->isIconName($name) : $this->endsInIcon($name))) {
+            if ($name === null || ($isWhole ? $this->isIconName($name) : $this->endsInIcon($name))) {
                 return true;
             }
         }
