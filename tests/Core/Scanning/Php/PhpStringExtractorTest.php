@@ -125,6 +125,9 @@ final class PhpStringExtractorTest extends TestCase
             "\$a = \\svg('bi-a') . namespace\\svg('bi-a') . new static('bi-a') . array('bi-a') . empty('bi-a') . isset(\$c['bi-a']) . eval('bi-a') . exit('bi-a') . \"f{\$b}\"('bi-a') . <<<X\nf\nX('bi-a') . \$d;",
             [...array_fill(0, 9, '1 exact bi-a'), '3 exact bi-a'],
         ];
+        yield 'element of an array before a concatenation' => ["\$a = ['bi-a', 'bi-c'][\$b] . \$d;", ['1 exact bi-a', "1 dynamic ['bi-a', 'bi-c'][\$b] . \$d", '1 exact bi-c']];
+        yield 'element of a nested array in brackets before a concatenation' => ["\$a = ([['bi-a']])[0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic ([['bi-a']])[0][\$b] . \$d"]];
+        yield 'array without a concatenation' => ["\$a = ['bi-a'][\$b]; \$c = ['bi-a'];", ['1 exact bi-a', '1 exact bi-a']];
         yield 'array in continued brackets' => ["\$a = (\$b['bi-a']) . \$c;", ['1 exact bi-a']];
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];
         yield 'format' => ["sprintf('heroicon-%s-home', \$a);", ["1 dynamic 'heroicon-%s-home'"]];

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Iconshed\Core\Scanning\Php;
 
 /**
- * Brackets and match expressions whose value a concatenation continues, as in "($a ? 'bi-x' : 'bi-y') . $b": a whole
- * name inside can be only the start of one. Asked for each token in order, so the file is walked once.
+ * Brackets, match expressions and elements of an array whose value a concatenation continues, as in
+ * "($a ? 'bi-x' : 'bi-y') . $b" and "['bi-x', 'bi-y'][$a] . $b": a whole name inside can be only the start of one. Asked for each token in order, so the file is walked once.
  */
 final class ContinuedGroups
 {
@@ -46,10 +46,11 @@ final class ContinuedGroups
         }
 
         $isValue = isset($this->matches[$index]) || $this->isBracketedValue($index);
-        $isGroup = $isValue && $this->tokens->is($closing + 1, '.');
+        $end = $isValue ? $this->endOfElement($closing) : $closing;
+        $isGroup = $isValue && $this->tokens->is($end + 1, '.');
 
         if ($isGroup) {
-            $this->groups[$index] = [$this->matches[$index] ?? $index, $closing];
+            $this->groups[$index] = [$this->matches[$index] ?? $index, $end];
         }
 
         $this->open[] = [$closing, match (true) {
@@ -89,10 +90,22 @@ final class ContinuedGroups
         return $this->open[count($this->open) - 1][1] ?? null;
     }
 
+    /**
+     * The last bracket of the indexes after a value, as in "['bi-x'][0][$a]".
+     */
+    private function endOfElement(int $closing): int
+    {
+        while ($this->tokens->is($closing + 1, '[')) {
+            $closing = $this->tokens->closingOf($closing + 1) ?? $this->tokens->count;
+        }
+
+        return $closing;
+    }
+
     private function isBracketedValue(int $index): bool
     {
         // After "::" the name of a method can be a keyword, as in "A::print('bi-x')".
-        return $this->tokens->is($index, '(')
+        return $this->tokens->is($index, '(', '[')
             && ! $this->tokens->is($index - 1, ...self::BEFORE_ARGUMENTS)
             && ! $this->tokens->is($index - 2, T_DOUBLE_COLON);
     }
