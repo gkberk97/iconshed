@@ -45,12 +45,13 @@ final class ContinuedGroups
             $this->matches[$closing + 1] = $index - 1;
         }
 
-        $isValue = isset($this->matches[$index]) || $this->isBracketedValue($index);
+        $isLongArray = $this->tokens->is($index - 1, T_ARRAY) && $this->tokens->is($closing + 1, '[');
+        $isValue = $isLongArray || isset($this->matches[$index]) || $this->isBracketedValue($index);
         $end = $isValue ? $this->endOfElement($closing) : $closing;
         $isGroup = $isValue && $this->tokens->is($end + 1, '.');
 
         if ($isGroup) {
-            $this->groups[$index] = [$this->matches[$index] ?? $index, $end];
+            $this->groups[$index] = [$this->matches[$index] ?? ($isLongArray ? $index - 1 : $index), $end];
         }
 
         $this->open[] = [$closing, match (true) {

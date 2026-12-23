@@ -127,6 +127,7 @@ final class PhpStringExtractorTest extends TestCase
         ];
         yield 'element of an array before a concatenation' => ["\$a = ['bi-a', 'bi-c'][\$b] . \$d;", ['1 exact bi-a', "1 dynamic ['bi-a', 'bi-c'][\$b] . \$d", '1 exact bi-c']];
         yield 'element of a nested array in brackets before a concatenation' => ["\$a = ([['bi-a']])[0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic ([['bi-a']])[0][\$b] . \$d"]];
+        yield 'element of an array in the long syntax' => ["\$a = array('bi-a')[\$b] . \$d; \$c = (array('bi-a')[\$b]) . \$d;", ['1 exact bi-a', "1 dynamic array('bi-a')[\$b] . \$d", '1 exact bi-a', "1 dynamic (array('bi-a')[\$b]) . \$d"]];
         yield 'array without a concatenation' => ["\$a = ['bi-a'][\$b]; \$c = ['bi-a'];", ['1 exact bi-a', '1 exact bi-a']];
         yield 'array in continued brackets' => ["\$a = (\$b['bi-a']) . \$c;", ['1 exact bi-a']];
         yield 'fragment alone' => ["const PREFIX = 'heroicon-o-';", ["1 dynamic 'heroicon-o-'"]];
