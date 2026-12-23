@@ -270,13 +270,22 @@ final class PhpStringExtractorTest extends TestCase
 
     public function test_reads_code_points_in_a_prefix(): void
     {
-        // One prefix for each length UTF-8 has.
-        $extractor = new PhpStringExtractor(new KnownPrefixes(['é', '€', '😀']));
-        $code = '<?php $a = ["\u{e9}-x", "\u{20AC}-x", "\u{1F600}-x", "\u{e9}-{$b}"];';
+        // The first and the last code point of each length in UTF-8, a surrogate, which PHP accepts too, and one
+        // whose four bytes all differ.
+        $codePoints = [
+            '7F' => "\u{7F}", '80' => "\u{80}", '7FF' => "\u{7FF}", '800' => "\u{800}",
+            'FFFF' => "\u{FFFF}", '10000' => "\u{10000}", '10FFFF' => "\u{10FFFF}",
+            'D800' => "\u{D800}", '1F600' => "\u{1F600}",
+        ];
 
-        $usages = $extractor->extract(new SourceFile('app/a.php', $code))->usages;
+        foreach ($codePoints as $escape => $prefix) {
+            $extractor = new PhpStringExtractor(new KnownPrefixes([$prefix]));
+            $code = "<?php \$a = [\"\\u{{$escape}}-x\", \"\\u{{$escape}}-{\$b}\"];";
 
-        $this->assertSame(['é-x', '€-x', '😀-x', null], array_map(static fn (IconUsage $usage): ?string => $usage->name, $usages));
+            $usages = $extractor->extract(new SourceFile('app/a.php', $code))->usages;
+
+            $this->assertSame(["{$prefix}-x", null], array_map(static fn (IconUsage $usage): ?string => $usage->name, $usages), "U+{$escape}");
+        }
     }
 
     public function test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre(): void
