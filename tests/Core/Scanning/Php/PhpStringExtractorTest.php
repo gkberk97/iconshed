@@ -115,6 +115,9 @@ final class PhpStringExtractorTest extends TestCase
         yield 'match in brackets' => ["\$a = (match (\$b) { 1 => 'bi-a' }) . \$d;", ['1 exact bi-a', "1 dynamic (match (\$b) { 1 => 'bi-a' }) . \$d"]];
         yield 'heredoc in brackets' => ["\$a = (<<<X\nbi-a\nX) . \$b;", ['1 exact bi-a', "1 dynamic (<<<X\nbi-a\nX) . \$b"]];
         yield 'fragment after a name in a continued group' => ["\$a = ('bi-'.\$b.'bi-x' | 'bi-'.\$c).\$d;", ["1 dynamic 'bi-'.\$b.'bi-x' | 'bi-'.\$c", '1 exact bi-x', "1 dynamic ('bi-'.\$b.'bi-x' | 'bi-'.\$c).\$d"]];
+        yield 'fragment in the condition of a known argument in another one' => ["\$a->icon(\$b->icon('bi-'.\$c ? 'x' : 'y') ? 'x' : 'y'); \$a->icon('bi-'.\$c ? 'x' : 'y');", []];
+        yield 'fragment that is a result of a known argument in another one' => ["\$a->icon(\$b->icon(\$c ? 'bi-' : 'y') ? 'x' : 'y');", ["1 dynamic 'bi-'"]];
+        yield 'fragment in another call in a known argument in another one' => ["\$a->icon(\$b->icon(c('bi-'.\$c) ? 'x' : 'y') ? 'x' : 'y');", ["1 dynamic 'bi-'.\$c"]];
         yield 'nowdoc in a match' => ["\$a = match (\$b) { 1 => <<<'X'\nbi-a\nX } . \$d;", ['1 exact bi-a', "1 dynamic match (\$b) { 1 => <<<'X'\nbi-a\nX } . \$d"]];
         yield 'call in a string in brackets' => ['$a = ("{$f(\'bi-a\')}") . $b;', ['1 exact bi-a']];
         yield 'match subject' => ["\$a = (match ('bi-a') { 1 => 2 }) . \$d;", ['1 exact bi-a']];

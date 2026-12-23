@@ -92,19 +92,20 @@ final readonly class PhpStringExtractor implements Extractor
         $texts = new StringTexts($tokens);
         $calls = new IconCalls($tokens, $texts, $isBroken);
         $usages = [];
-        $reported = new ReportedExpressions;
-        [$known, $knownResults] = [new ExpressionParts($tokens, 0, 0), []];
+        [$reported, $known, $knownResults] = [new EnclosingExpressions, new EnclosingExpressions, []];
         $groups = new ContinuedGroups($tokens);
 
         for ($index = 0; $index < $tokens->count; $index++) {
             $reported->moveTo($index);
+            $known->moveTo($index);
             [$start, $end, $results] = $calls->argumentAt($index) ?? [0, 0, []];
 
             if ($results === null) {
                 $usages[] = $this->dynamic($file, $tokens, $index, [$start, $end]);
                 $reported->add(new ExpressionParts($tokens, $start, $end));
-            } elseif ($end > $known->end) {
-                [$known, $knownResults] = [new ExpressionParts($tokens, $start, $end), array_flip($results)];
+            } elseif ($end > 0) {
+                $known->add(new ExpressionParts($tokens, $start, $end));
+                $knownResults += array_flip($results);
             }
 
             if ($groups->enter($index) && $this->isAccountedFor($index, $reported, $known, $knownResults)) {
@@ -140,11 +141,11 @@ final readonly class PhpStringExtractor implements Extractor
      * or of a known icon argument without being one of its results: then it can only be in a condition.
      * Inside brackets it can still reach an icon in another way, such as "svg('bi-'.$b)" or "($i = 'bi-'.$b)".
      *
-     * @param  array<int, int>  $knownResults  The first token of each result of the known argument, as keys.
+     * @param  array<int, int>  $knownResults  The first token of each result of the known arguments, as keys.
      */
-    private function isAccountedFor(int $index, ReportedExpressions $reported, ExpressionParts $known, array $knownResults): bool
+    private function isAccountedFor(int $index, EnclosingExpressions $reported, EnclosingExpressions $known, array $knownResults): bool
     {
-        return $reported->holdDirectly() || (! isset($knownResults[$index]) && $known->hasDirectly($index));
+        return $reported->holdDirectly() || (! isset($knownResults[$index]) && $known->holdDirectly());
     }
 
     /**

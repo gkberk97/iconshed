@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Iconshed\Core\Scanning\Php;
 
 /**
- * The expressions already reported, for a walk over the tokens. One can be reported before the walk reaches it, as the
- * arguments of a call are at its name. Such ones are kept apart until they start: among the open ones they would hide
+ * Expressions already judged, for a walk over the tokens that asks whether the current one belongs to them. One can be
+ * judged before the walk reaches it, as the arguments of a call are at its name. Such ones are kept apart until they start: among the open ones they would hide
  * those that have ended, and searching all of them for each token would take quadratic time.
  */
-final class ReportedExpressions
+final class EnclosingExpressions
 {
     /** @var array<int, ExpressionParts> By the token they start at. */
     private array $upcoming = [];
@@ -55,8 +55,8 @@ final class ReportedExpressions
     }
 
     /**
-     * Whether the current token is a direct part of a reported expression. Only the innermost one around it can hold
-     * it directly: one reported inside another is inside its brackets, or it would not have been reported.
+     * Whether the current token is a direct part of an expression. Only the innermost one around it can hold it
+     * directly: an expression inside another is inside its brackets, or it would have been taken as a part of it.
      */
     public function holdDirectly(): bool
     {
