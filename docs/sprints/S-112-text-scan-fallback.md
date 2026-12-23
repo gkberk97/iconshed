@@ -1,6 +1,6 @@
 # S-112: Text scan for files the tokenizer cannot read
 
-**Goal:** no file is left out of a scan because PHP's tokenizer cannot read it, as long as the memory left allows a scan as text. The design allows no missed icon, and a skipped file can hide icons that are in use.
+**Goal:** no file is left out of a scan because PHP's tokenizer cannot read it, as long as it is not above the new upper limit and the memory left allows a scan as text. The design allows no missed icon, and a skipped file can hide icons that are in use.
 
 Requested by the owner on 2026-12-21, while reviewing [S-103](S-103-php-string-extractor.md). Must be done before the commands phase, which adds `--prune`.
 
