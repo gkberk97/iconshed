@@ -10,7 +10,7 @@ final class SourceFile
 {
     /**
      * Larger files are not scanned: running out of memory cannot be caught and would stop the whole run.
-     * For the densest file of this size PHP reserved 101 MB, see S-103.
+     * For the densest file of this size PHP reserved 111 MB, see S-103.
      */
     public const MAX_BYTES = 512 * 1024;
 

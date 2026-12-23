@@ -29,7 +29,7 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private const MAX_BROKEN_BYTES = 8 * 1024;
 
-    /** Memory for each token. The worst shape measured, "{}" repeated, took up to 288 at 256 KB (see S-103). */
+    /** Memory for each token. The worst shape measured, "{}" repeated, took at most 1.7 MB more, which the reserve of MemoryBudget covers (see S-103). */
     private const MEMORY_BYTES_PER_TOKEN = 300;
 
     /**
