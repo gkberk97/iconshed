@@ -281,6 +281,10 @@ final class PhpIconCallsTest extends TestCase
         yield 'literal after an import ended by a closing tag' => ['namespace A; use const V\ICON ?><?php $a->icon(null);', null];
         yield 'result of a ternary' => ["namespace A; use const V\\ICON as null; \$a->icon(\$b ? 'x' : null);", "\$b ? 'x' : null"];
 
+        yield 'alias in a group' => ['namespace A; use const V\{null as B, C as true}; $a->icon(null); $a->icon(true);', 'true'];
+        yield 'name replaced by an alias' => ['namespace A; use const V\null as B; $a->icon(null);', null];
+        yield 'name replaced by an alias in a mixed group' => ['namespace A; use V\{const null as B, C}; $a->icon(null);', null];
+        yield 'namespace of a group' => ['namespace A; use const V\null\{B}; $a->icon(null);', null];
         yield 'full name' => ['namespace A; use const V\ICON as null; $a->icon(\null);', null];
         yield 'other literal' => ['namespace A; use const V\ICON as null; $a->icon(true);', null];
         yield 'other constant' => ['namespace A; use const V\ICON; $a->icon(null);', null];

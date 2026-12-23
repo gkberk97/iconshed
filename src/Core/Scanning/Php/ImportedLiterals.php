@@ -43,6 +43,11 @@ final class ImportedLiterals
             $end = $this->tokens->find($index, $this->tokens->count, ';', T_CLOSE_TAG) ?? $this->tokens->count;
 
             for (; $index < $end; $index++) {
+                // With an alias, or as the namespace of a group, "null" itself is not imported.
+                if ($this->tokens->is($index + 1, T_AS, T_NS_SEPARATOR)) {
+                    continue;
+                }
+
                 // The last part of "A\null" is the name it gets without an alias.
                 $name = strtolower(substr((string) strrchr('\\'.$this->tokens->all[$index]->text, '\\'), 1));
 
