@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Iconshed\Core\Scanning\Php;
 
-use PhpToken;
-
 /**
  * Decides whether the value of "Name::CONSTANT" is known without reading another file.
  */
@@ -85,14 +83,9 @@ final class KnownConstants
      */
     private function findNamespaces(): array
     {
-        // A method, constant or argument can have the name "namespace" too, but then no name or "{" follows.
-        $declarations = array_keys(array_filter(
-            $this->tokens->all,
-            fn (PhpToken $token, int $index): bool => $token->id === T_NAMESPACE && $this->tokens->is($index + 1, T_STRING, T_NAME_QUALIFIED, '{'),
-            ARRAY_FILTER_USE_BOTH,
-        ));
+        $declarations = array_values(array_filter(array_keys($this->tokens->all), $this->tokens->declaresNamespace(...)));
         $first = $declarations[0] ?? null;
-        $isNamed = $first !== null && $this->tokens->is($first + 1, T_STRING, T_NAME_QUALIFIED);
+        $isNamed = $first !== null && ! $this->tokens->is($first + 1, '{');
 
         return [count($declarations), $isNamed ? strtolower($this->tokens->all[$first + 1]->text) : ''];
     }

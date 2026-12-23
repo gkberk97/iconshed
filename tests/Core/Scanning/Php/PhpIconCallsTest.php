@@ -390,6 +390,15 @@ final class PhpIconCallsTest extends TestCase
         yield 'members named namespace in use' => ["namespace App; class A { const B = 'x'; } A::namespace(); f(A::NAMESPACE); \$c = A::NAMESPACE; f(namespace: 1); \$a->icon(A::B);", null];
         yield 'method named namespace in a file with two namespaces' => ["namespace M; class A { const B = 'x'; function namespace() {} } namespace N; \$a->icon(A::B);", 'A::B'];
         yield 'method named namespace before a namespace block without a name' => ["namespace M { class A { const B = 'x'; function namespace() {} } } namespace { \$a->icon(A::B); }", 'A::B'];
+        // PHP 8 takes most reserved words as the name of a namespace.
+        yield 'two namespaces, the first a reserved word' => ["namespace List; class A { const B = 'x'; } namespace N; \$a->icon(A::B);", 'A::B'];
+        yield 'two namespaces, the second a reserved word' => ["namespace M { class A { const B = 'x'; } } namespace Default { \$a->icon(A::B); }", 'A::B'];
+        yield 'two namespaces, both reserved words' => ["namespace Print; class A { const B = 'x'; } namespace Fn; \$a->icon(A::B);", 'A::B'];
+        yield 'two namespaces with qualified names' => ["namespace M\\X; class A { const B = 'x'; } namespace N\\Y; \$a->icon(A::B);", 'A::B'];
+        yield 'global class next to one in a namespace that is a reserved word' => ["namespace List; class A { const B = 'x'; } \$a->icon(\\A::B);", '\\A::B'];
+        yield 'class in a namespace that is a reserved word' => ["namespace List; class A { const B = 'x'; } \$a->icon(A::B);", null];
+        yield 'class in a namespace block that is a reserved word' => ["namespace List { class A { const B = 'x'; } \$a->icon(\\List\\A::B); }", null];
+        yield 'class in a block after a constant named namespace' => ["if (D::NAMESPACE) { class A { const B = 'x'; } } \$a->icon(A::B);", 'A::B'];
         yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
         yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
         yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];

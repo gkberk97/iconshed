@@ -53,6 +53,15 @@ final readonly class PhpTokens
         return false;
     }
 
+    /**
+     * Whether a namespace starts here. A method, constant or argument can have the name "namespace" too, but then no
+     * name and no "{" follows. By text, since most reserved words can name a namespace and have a token of their own.
+     */
+    public function declaresNamespace(int $index): bool
+    {
+        return $this->is($index, T_NAMESPACE) && preg_match('/^[A-Za-z_\x80-\xff{]/', ($this->all[$index + 1] ?? null)->text ?? '') === 1;
+    }
+
     public function closingOf(int $index): ?int
     {
         return $this->closings[$index] ?? null;
