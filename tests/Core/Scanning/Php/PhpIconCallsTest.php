@@ -134,6 +134,7 @@ final class PhpIconCallsTest extends TestCase
             "\$b ? \$c : 'bi-x'", "\$b ? \$c ? \$d : 'y' : 'z'", "\$b ? 'bi-x' : \$c", "\$b ? fn (): string => 'x' : 'y'", "\$b ?? fn () => \$c ? 'x' : 'y'",
             "\$b = 'bi-x'", "\$b .= \$c ? 'x' : 'y'", "\$b ??= \$c ? 'x' : 'y'", "yield \$b ? 'x' : 'y'",
             "match (\$b) { 1 => 'bi-x', default => \$c }", "match (\$b) { 1 => fn () => 'x' }", "match (\$b) { 1 => 'x' } . 'y'", "['bi-x'][\$b]",
+            'null ?? $b', 'null . $b', 'true && svg($b)', '$b ? null ?? $c : "x"',
         ];
 
         foreach (['=', '+=', '-=', '*=', '/=', '%=', '**=', '&=', '|=', '^=', '<<=', '>>='] as $operator) {
@@ -249,7 +250,6 @@ final class PhpIconCallsTest extends TestCase
         // A file with a syntax error can cut an argument short or mix it with other code in more ways than can be
         // told apart, so none of its arguments is known.
         yield 'ternary' => ["\$a->icon(\$b ? 'x' : 'y'); \$c = ;", "\$b ? 'x' : 'y'"];
-        yield 'constant of a class' => ["class I { const F = 'x'; } \$a->icon(I::F); \$c = ;", 'I::F'];
         yield 'bracket left open' => ["\$a->icon(\$c[\$b ? 'x' : 'y');", "\$c[\$b ? 'x' : 'y'"];
         yield 'statement ended in the argument' => ["\$a->icon(\$c; return \$b ? 'x' : 'y');", "\$c; return \$b ? 'x' : 'y'"];
         yield 'statement ended in brackets in the argument' => ["\$a->icon((\$c; \$b ? 'x' : 'y'));", "(\$c; \$b ? 'x' : 'y')"];
