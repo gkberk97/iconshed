@@ -43,6 +43,14 @@ final class ImportedLiterals
             $end = $this->tokens->find($index, $this->tokens->count, ';', T_CLOSE_TAG) ?? $this->tokens->count;
 
             for (; $index < $end; $index++) {
+                // A function called "null" leaves the constant alone. The walk goes on before the end of the import, since
+                // the next one can follow it directly.
+                if ($this->tokens->is($index, T_FUNCTION)) {
+                    $index = $this->tokens->find($index, $end, ',') ?? $end - 1;
+
+                    continue;
+                }
+
                 // With an alias, or as the namespace of a group, "null" itself is not imported.
                 if ($this->tokens->is($index + 1, T_AS, T_NS_SEPARATOR)) {
                     continue;
