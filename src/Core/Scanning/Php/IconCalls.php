@@ -53,7 +53,7 @@ final readonly class IconCalls
 
         // First, since this is asked for every token.
         if ((! $isInBraces && ! $this->tokens->is($index, T_STRING))
-            || ! $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON)) {
+            || ! $this->isMember($index)) {
             return null;
         }
 
@@ -69,14 +69,14 @@ final readonly class IconCalls
     }
 
     /**
-     * Whether a string in the range can end the name of an icon method, as in "->{$prefix.'Icon'}(". Braces inside
-     * are left out: each is asked for on its own, and reading them again for every pair around them would take
-     * quadratic time.
+     * Whether a string in the range can end the name of an icon method, as in "->{$prefix.'Icon'}(". A name in
+     * braces inside is left out: it is asked for on its own, and reading it again for every name around it would
+     * take quadratic time.
      */
     private function hasIconName(int $start, int $end): bool
     {
         for ($index = $start; $index < $end; $index++) {
-            if ($this->tokens->is($index, '{')) {
+            if ($this->tokens->is($index, '{') && $this->isMember($index)) {
                 $index = $this->tokens->closingOf($index) ?? $end;
             }
 
@@ -90,7 +90,7 @@ final readonly class IconCalls
             };
 
             // A name that could not be read can be one: better a usage too many than a missed one.
-            if ($name === null || $this->isIconName($name)) {
+            if ($name === null || ($start + 1 === $end ? $this->isIconName($name) : $this->endsInIcon($name))) {
                 return true;
             }
         }
@@ -107,10 +107,20 @@ final readonly class IconCalls
      */
     private function isIconName(string $name): bool
     {
-        // ASCII only since PHP 8.2, whatever the locale.
-        return str_ends_with(strtolower($name), 'icon')
+        return $this->endsInIcon($name)
             && $name !== 'favicon'
             && preg_match('/^(?:[gG]et[A-Z]|[gG][eE][tT](?:_|[A-Z][a-z]))/', $name) !== 1;
+    }
+
+    private function endsInIcon(string $name): bool
+    {
+        // ASCII only since PHP 8.2, whatever the locale.
+        return str_ends_with(strtolower($name), 'icon');
+    }
+
+    private function isMember(int $index): bool
+    {
+        return $this->tokens->is($index - 1, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON);
     }
 
     /**

@@ -68,6 +68,13 @@ final class PhpIconCallsTest extends TestCase
         yield 'name in a heredoc in braces' => ["\$a->{<<<X\n{\$b}Icon\nX}(\$c);", '$c'];
         yield 'quoted name in brackets in braces' => ["\$a->{('icon')}(\$b);", '$b'];
         yield 'quoted names of a ternary in braces' => ["\$a->{\$b ? 'icon' : 'label'}(\$c);", '$c'];
+        yield 'quoted names of a match in braces' => ["\$a->{match (\$b) { 1 => 'icon', default => 'label' }}(\$c);", '$c'];
+        yield 'quoted name in a closure in braces' => ["\$a->{(function () { return 'icon'; })()}(\$c);", '$c'];
+        yield 'interpolated name with an escape' => ['$a->{"{$b}Ic\x6fn"}($c);', '$c'];
+        // Only a whole name is a getter or "favicon": "setfavicon" and "widgetIcon" are not.
+        yield 'part of a name in braces that is favicon alone' => ["\$a->{\$b.'favicon'}(\$c);", '$c'];
+        yield 'part of a name in braces that is a getter alone' => ["\$a->{\$b.'getIcon'}(\$c);", '$c'];
+        yield 'quoted favicon in braces' => ["\$a->{'favicon'}(\$b);", null];
         yield 'quoted name in braces inside braces' => ["\$a->{\$b->{'icon'}}(\$c);", null];
 
         yield 'quoted getter in braces' => ["\$a->{'getIcon'}(\$b);", null];
@@ -330,6 +337,8 @@ final class PhpIconCallsTest extends TestCase
         // Each of these names the keyword "function" without the body of one after it.
         yield 'class after a guard behind a constant named like a declaration' => ["switch (\$b) { case A::FUNCTION: if (class_exists('I')) { return; } } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
         yield 'class after a guard behind an argument named like a declaration' => ["if (f(function: 1)) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard in an argument named like a declaration' => ["f(function: class_exists('I') && exit(), b: function () {}); class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
+        yield 'class after a guard with another relative name' => ["if (class_exists('I')) { namespace\\die(); } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
         yield 'class after a guard behind a function import' => ["use function A\\b; if (class_exists('I')) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
         yield 'class after a guard behind a function import ended by a closing tag' => ["use function A\\b ?><?php if (class_exists('I')) { return; } class I { const F = 'x'; } \$a->icon(I::F);", 'I::F'];
         // PHP 8.4 accepts exit as the name of a function.

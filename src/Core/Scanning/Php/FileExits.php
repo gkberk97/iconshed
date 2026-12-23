@@ -26,13 +26,14 @@ final readonly class FileExits
      */
     public function first(): ?int
     {
-        // The others end the search where no body follows, as in "use function A\b;" and "if (f(function: 1)) {".
-        $bodies = new TokenSearch($this->tokens, '{', ';', T_CLOSE_TAG, ')');
+        // The others end the search where no body follows, as in "use function A\b;".
+        $bodies = new TokenSearch($this->tokens, '{', ';', T_CLOSE_TAG);
 
         for ($index = 0; $index < $this->tokens->count; $index++) {
-            // After "::" a keyword is the name of a method or a constant.
+            // After "::" a keyword is the name of a method or a constant, and before ":" that of an argument.
             $isName = $this->tokens->is($index - 1, T_DOUBLE_COLON);
-            $body = ! $isName && $this->tokens->is($index, T_FUNCTION) ? $bodies->from($index + 1) : null;
+            $isFunction = ! $isName && $this->tokens->is($index, T_FUNCTION) && ! $this->tokens->is($index + 1, ':');
+            $body = $isFunction ? $bodies->from($index + 1) : null;
 
             if ($body !== null && $this->tokens->is($body, '{')) {
                 $index = $this->tokens->closingOf($body) ?? $this->tokens->count;
