@@ -51,6 +51,13 @@ final class EnclosingExpressions
             $position--;
         }
 
+        if ($position === count($this->open)) {
+            // The usual case. An insertion copies all open ones.
+            $this->open[] = $expression;
+
+            return;
+        }
+
         array_splice($this->open, $position, 0, [$expression]);
     }
 
