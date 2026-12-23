@@ -332,6 +332,32 @@ final class PhpIconCallsTest extends TestCase
         yield 'same class name in two namespaces' => ["namespace M { class A { const B = 'x'; } } namespace N { class A { const B = C; } \$a->icon(A::B); }", 'A::B'];
     }
 
+    #[DataProvider('importedLiterals')]
+    public function test_a_constant_imported_as_null_true_or_false_is_dynamic(string $code, ?string $expression): void
+    {
+        $this->assertSame($expression === null ? [] : [$expression], $this->dynamicUsages($code));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function importedLiterals(): iterable
+    {
+        yield 'alias' => ['namespace A; use const V\ICON as null; $a->icon(null);', 'null'];
+        yield 'alias in capitals' => ['namespace A; use const V\ICON as NULL; $a->icon(NULL);', 'NULL'];
+        yield 'own name' => ['namespace A; use const V\null; $a->icon(null);', 'null'];
+        yield 'second of a list' => ['namespace A; use const V\B, V\ICON as true; $a->icon(true);', 'true'];
+        yield 'group of constants' => ['namespace A; use const V\{B, ICON as false}; $a->icon(false);', 'false'];
+        yield 'constant in a mixed group' => ['namespace A; use V\{B, const ICON as null}; $a->icon(null);', 'null'];
+        yield 'result of a ternary' => ["namespace A; use const V\\ICON as null; \$a->icon(\$b ? 'x' : null);", "\$b ? 'x' : null"];
+
+        yield 'full name' => ['namespace A; use const V\ICON as null; $a->icon(\null);', null];
+        yield 'other literal' => ['namespace A; use const V\ICON as null; $a->icon(true);', null];
+        yield 'other constant' => ['namespace A; use const V\ICON; $a->icon(null);', null];
+        yield 'trait before a constant' => ['class A { use T { b as c; } const D = null; function e() { $this->icon(null); } }', null];
+        yield 'variables of a closure' => ['$f = function () use ($b) { return null; }; $a->icon(null);', null];
+    }
+
     #[DataProvider('enums')]
     public function test_recognises_the_filament_enum_by_its_import(string $code, ?string $expression): void
     {

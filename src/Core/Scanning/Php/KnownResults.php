@@ -30,6 +30,7 @@ final class KnownResults
     public function __construct(
         private readonly PhpTokens $tokens,
         private readonly KnownConstants $constants,
+        private readonly ImportedLiterals $importedLiterals,
     ) {}
 
     /**
@@ -200,11 +201,19 @@ final class KnownResults
         return match ($end - $start) {
             2 => $this->tokens->is($start, T_START_HEREDOC) && $this->tokens->is($start + 1, T_END_HEREDOC),
             1 => $this->tokens->is($start, T_CONSTANT_ENCAPSED_STRING)
-                || in_array(strtolower(ltrim($this->tokens->all[$start]->text, '\\')), ['null', 'true', 'false'], true),
+                || $this->isLiteral($this->tokens->all[$start]->text),
             3 => $this->tokens->is($start, T_START_HEREDOC)
                 ? $this->tokens->is($start + 1, T_ENCAPSED_AND_WHITESPACE)
                 : $this->tokens->is($start + 1, T_DOUBLE_COLON) && $this->constants->has($start),
             default => false,
         };
+    }
+
+    private function isLiteral(string $text): bool
+    {
+        $name = strtolower(ltrim($text, '\\'));
+
+        return in_array($name, ImportedLiterals::LITERALS, true)
+            && (str_starts_with($text, '\\') || ! $this->importedLiterals->has($name));
     }
 }

@@ -17,7 +17,7 @@ final readonly class IconCalls
      */
     public function __construct(private PhpTokens $tokens, private bool $isBroken)
     {
-        $this->knownResults = new KnownResults($tokens, new KnownConstants($tokens));
+        $this->knownResults = new KnownResults($tokens, new KnownConstants($tokens), new ImportedLiterals($tokens));
     }
 
     /**
