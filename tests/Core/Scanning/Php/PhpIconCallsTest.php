@@ -383,6 +383,13 @@ final class PhpIconCallsTest extends TestCase
         yield 'argument named class' => ["class A { const B = 'x'; function c() { d(class: 1); if (1) { \$this->icon(self::B); } } }", null];
         yield 'class name before a block' => ["class A { const B = 'x'; function c() { if (D::class) { \$this->icon(self::B); } } }", null];
         yield 'trait used by a class' => ["trait A { const B = 'x'; } class C { use A; function c() { \$this->icon(A::B); } }", null];
+        yield 'method named namespace' => ["namespace App; class A { const B = 'x'; function namespace() {} } \$a->icon(A::B);", null];
+        yield 'constant named namespace' => ["namespace App; class A { const B = 'x'; const NAMESPACE = 'y'; } \$a->icon(A::B);", null];
+        yield 'enum case named namespace' => ["namespace App; enum A { const B = 'x'; case Namespace; } \$a->icon(A::B);", null];
+        yield 'trait method renamed to namespace' => ["namespace App; class A { use T { c as namespace; } const B = 'x'; } \$a->icon(A::B);", null];
+        yield 'members named namespace in use' => ["namespace App; class A { const B = 'x'; } A::namespace(); f(A::NAMESPACE); \$c = A::NAMESPACE; f(namespace: 1); \$a->icon(A::B);", null];
+        yield 'method named namespace in a file with two namespaces' => ["namespace M; class A { const B = 'x'; function namespace() {} } namespace N; \$a->icon(A::B);", 'A::B'];
+        yield 'method named namespace before a namespace block without a name' => ["namespace M { class A { const B = 'x'; function namespace() {} } } namespace { \$a->icon(A::B); }", 'A::B'];
         yield 'full name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(\\App\\A::B);", null];
         yield 'relative name of a class in the file' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
         yield 'relative name in capitals' => ["namespace App; class A { const B = 'x'; } \$a->icon(NAMESPACE\\A::B);", null];

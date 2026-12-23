@@ -85,7 +85,12 @@ final class KnownConstants
      */
     private function findNamespaces(): array
     {
-        $declarations = array_keys(array_filter($this->tokens->all, static fn (PhpToken $token): bool => $token->id === T_NAMESPACE));
+        // A method, constant or argument can have the name "namespace" too, but then no name or "{" follows.
+        $declarations = array_keys(array_filter(
+            $this->tokens->all,
+            fn (PhpToken $token, int $index): bool => $token->id === T_NAMESPACE && $this->tokens->is($index + 1, T_STRING, T_NAME_QUALIFIED, '{'),
+            ARRAY_FILTER_USE_BOTH,
+        ));
         $first = $declarations[0] ?? null;
         $isNamed = $first !== null && $this->tokens->is($first + 1, T_STRING, T_NAME_QUALIFIED);
 
