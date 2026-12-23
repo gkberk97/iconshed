@@ -389,7 +389,7 @@ final class PhpIconCallsTest extends TestCase
         yield 'relative name in the global namespace' => ["class A { const B = 'x'; } \$a->icon(namespace\\A::B);", null];
         yield 'relative name next to an import' => ["namespace App; use M\\A; class C { const B = 'x'; } \$a->icon(namespace\\A::B);", 'namespace\\A::B'];
         yield 'relative name that is also an alias' => ["namespace App; use App\\C as A; class C { const B = 'x'; } \$a->icon(namespace\\A::B);", 'namespace\\A::B'];
-        // The FilamentEnum extractor (S-104) does not know this form, so it must not count as known here.
+        // Dynamic until the FilamentEnum extractor (S-104) reports the icons of this form.
         yield 'relative name of the enum of Filament' => ['namespace Filament\\Support; $a->icon(namespace\\Icons\\Heroicon::Home);', 'namespace\\Icons\\Heroicon::Home'];
         yield 'relative name of a class in a sub-namespace' => ["namespace App; class A { const B = 'x'; } \$a->icon(namespace\\Sub\\A::B);", 'namespace\\Sub\\A::B'];
         yield 'relative name with two namespaces' => ["namespace App { class A { const B = 'x'; } } namespace N { \$a->icon(namespace\\A::B); }", 'namespace\\A::B'];

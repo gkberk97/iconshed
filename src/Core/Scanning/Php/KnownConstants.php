@@ -61,7 +61,7 @@ final class KnownConstants
             : ($this->imports ??= new ClassImports($this->tokens, $this->classBodies()))->fullName($class);
         $ownName = $fullName === null || $namespaceCount > 1 ? null : $this->nameIn($namespace, $fullName);
 
-        // Cases of the enum are the business of the FilamentEnum extractor, which does not look for relative names.
+        // Cases of the enum are the business of the FilamentEnum extractor. TODO(S-104): relative names too.
         return match (true) {
             $fullName === self::FILAMENT_ENUM && ! $isRelative => true,
             $fullName === null => $this->isStringInClass($class, $constant),
