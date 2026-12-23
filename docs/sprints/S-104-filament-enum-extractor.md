@@ -4,12 +4,16 @@
 
 ## Scope
 
-- Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, including imports with an alias, fully qualified names and relative names that lead to the enum, such as `namespace\Filament\Support\Icons\Heroicon::Home` in a file without a namespace, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`.
+- Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`.
+- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. If the name cannot be resolved for sure, a name that ends in `Heroicon` is reported as dynamic. The forms include:
+  - an import of the enum or of a namespace above it, each also with an alias or in a group, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`;
+  - the fully qualified name, and the same name without the leading `\` in a file without a namespace, which is every Blade view;
+  - a name relative to the namespace of the file, with or without `namespace\`;
+  - each of these in a file with several namespaces.
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
-- No form may fall between the extractors: every name that `KnownConstants` of S-103 takes as a case of the enum, in PHP or in Blade, must be recognised here, also through an import of a namespace above it, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`. A form left out would be reported by neither.
-- `KnownConstants` then takes such a relative name as known too. Until this card is built it reports it as dynamic in an icon call.
+- `KnownConstants` of S-103 decides only whether an icon call is dynamic. It takes fewer names as the enum: names that start with `namespace\`, and names in a file with several namespaces, stay dynamic there. With this card it takes every name this extractor recognises, so that an icon call does not give a dynamic usage in addition.
 - Out of scope: `FilamentIcon::resolve` aliases (v0.2).
 
 ## Finding for the open decision
@@ -28,8 +32,8 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 
 - Every enum case maps to the name Filament itself produces.
 - Another class called `Heroicon` is not matched, in PHP and in Blade files.
-- `['icon' => namespace\Filament\Support\Icons\Heroicon::OutlinedHome]` in a file without a namespace gives `heroicon-o-home`, and the same name in an icon call gives no dynamic usage in addition. `:icon="namespace\Filament\Support\Icons\Heroicon::OutlinedHome"` in a Blade file gives it too.
-- A test runs each form of the enum's name that the tests of S-103 list as known, and the forms for Blade files, through this extractor, and each gives the icon names.
+- Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition; so does each form the tests of S-103 list as known.
+- In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
 - An unknown case is a warning with file and line, not a crash.
 - `Heroicon::from($x)` and `Heroicon::{$x}` are reported as dynamic.
 
@@ -43,7 +47,7 @@ S-101.
 
 ## Decisions
 
-- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names. The enum is recognised by a `use` statement in the file, the fully qualified name, a relative name that leads to it (a view has no namespace, so `namespace\Filament\Support\Icons\Heroicon`), or any form of `@use` that Laravel accepts:
+- **Blade files are included** (owner, 2026-12-20). The 30-project sample in [S-102](S-102-blade-extractors.md) has no such bound attribute, but a missed name could be pruned. The tokenizer sees Blade code as plain HTML, so this part needs another way to find the names. The name of the enum is resolved as in a PHP file without a namespace, with the `use` statements of the file and any form of `@use` that Laravel accepts, each also for a namespace above the enum:
   - `@use('Filament\Support\Icons\Heroicon')`, also without quotes or with a leading backslash;
   - an alias as second argument, `@use('Filament\Support\Icons\Heroicon', 'H')`, or in the string, `'Filament\Support\Icons\Heroicon as H'`;
   - a group, `@use('Filament\Support\Icons\{Heroicon, IconSize}')`.
