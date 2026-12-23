@@ -23,6 +23,9 @@ final class PhpStringExtractorTest extends TestCase
 
         $this->assertTrue($extractor->supports('app/Menu.php'));
         $this->assertFalse($extractor->supports('resources/views/menu.blade.php'));
+        // Where the case of file names does not count, PHP loads such a class too.
+        $this->assertTrue($extractor->supports('app/Menu.PHP'));
+        $this->assertFalse($extractor->supports('resources/views/menu.Blade.PHP'));
         $this->assertFalse($extractor->supports('app/menu.js'));
     }
 

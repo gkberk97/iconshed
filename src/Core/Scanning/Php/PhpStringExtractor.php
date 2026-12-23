@@ -32,7 +32,9 @@ final readonly class PhpStringExtractor implements Extractor
 
     public function supports(string $path): bool
     {
-        return str_ends_with($path, '.php') && ! str_ends_with($path, '.blade.php');
+        $name = strtolower($path);
+
+        return str_ends_with($name, '.php') && ! str_ends_with($name, '.blade.php');
     }
 
     public function extract(SourceFile $file): ExtractionResult
