@@ -28,12 +28,7 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private const MAX_BROKEN_BYTES = 8 * 1024;
 
-    private StringEscapes $escapes;
-
-    public function __construct(private KnownPrefixes $prefixes)
-    {
-        $this->escapes = new StringEscapes;
-    }
+    public function __construct(private KnownPrefixes $prefixes) {}
 
     public function supports(string $path): bool
     {
@@ -93,9 +88,9 @@ final readonly class PhpStringExtractor implements Extractor
      */
     private function findUsages(SourceFile $file, bool $isBroken): array
     {
-        // Silenced for the same reason as the syntax check: compile warnings would be printed.
-        $tokens = new PhpTokens(@PhpToken::tokenize($file->contents), $file->contents);
-        $calls = new IconCalls($tokens, $isBroken);
+        $tokens = $this->tokenize($file->contents);
+        $texts = new StringTexts($tokens);
+        $calls = new IconCalls($tokens, $texts, $isBroken);
         $usages = [];
         $reported = [];
         $known = new ExpressionParts($tokens, 0, 0);
@@ -117,7 +112,7 @@ final readonly class PhpStringExtractor implements Extractor
                 $groups->skip($index);
             }
 
-            $found = $this->nameOrFragmentAt($tokens, $index);
+            $found = $this->nameOrFragmentAt($tokens, $index, $texts->textAt($index));
             $range = is_string($found) ? $groups->take($index) : null;
 
             if (is_string($found)) {
@@ -133,6 +128,12 @@ final readonly class PhpStringExtractor implements Extractor
         }
 
         return $usages;
+    }
+
+    private function tokenize(string $contents): PhpTokens
+    {
+        // Silenced for the same reason as the syntax check: compile warnings would be printed.
+        return new PhpTokens(@PhpToken::tokenize($contents), $contents);
     }
 
     /**
@@ -197,13 +198,12 @@ final readonly class PhpStringExtractor implements Extractor
     }
 
     /**
+     * @param  string|false|null  $text  The text of the string that starts at the token, see StringTexts.
      * @return string|array{int, bool}|null An icon name; for a part of one the last token of its string and
      *                                      whether a concatenation continues it; null for other tokens.
      */
-    private function nameOrFragmentAt(PhpTokens $tokens, int $index): string|array|null
+    private function nameOrFragmentAt(PhpTokens $tokens, int $index, string|false|null $text): string|array|null
     {
-        $text = $this->textAt($tokens, $index);
-
         if ($text === null || ($text !== false && ! $this->prefixes->startsName($text))) {
             return null;
         }
@@ -216,65 +216,5 @@ final readonly class PhpStringExtractor implements Extractor
         // Any other start of a name can be continued elsewhere, and a text that could not be read can be a name:
         // better a usage too many than a missed one.
         return $isWhole && $text !== false && $this->prefixes->isName($text) ? $text : [$last, $isContinued];
-    }
-
-    /**
-     * @return string|false|null The value of a string literal up to its first variable, false if its escapes could
-     *                           not be read, or null if no string starts here.
-     */
-    private function textAt(PhpTokens $tokens, int $index): string|false|null
-    {
-        $token = $tokens->all[$index];
-
-        if ($token->is(T_CONSTANT_ENCAPSED_STRING)) {
-            return $this->escapes->inLiteral($token->text) ?? false;
-        }
-
-        // In a string with variables, a text follows the opening quote but never the closing one.
-        if (! $tokens->is($index, '"', T_START_HEREDOC) || ! $tokens->is($index + 1, T_ENCAPSED_AND_WHITESPACE)) {
-            return null;
-        }
-
-        $text = $tokens->all[$index + 1]->text;
-
-        return match (true) {
-            ! $token->is(T_START_HEREDOC) => $this->escapes->inDoubleQuotes($text) ?? false,
-            // A nowdoc has no escapes.
-            str_contains($token->text, "'") => $this->heredocText($tokens, $index),
-            default => $this->escapes->inHeredoc($this->heredocText($tokens, $index)) ?? false,
-        };
-    }
-
-    /**
-     * The text after "<<<" without what PHP removes: the indentation of the closing marker on each line,
-     * and the line break before it.
-     */
-    private function heredocText(PhpTokens $tokens, int $index): string
-    {
-        $closing = $tokens->closingOf($index);
-        $text = $tokens->all[$index + 1]->text;
-
-        if ($closing === $index + 2) {
-            // PHP accepts "\r" alone as a line break, as old Mac files have it.
-            $text = substr($text, 0, strlen($text) - (str_ends_with($text, "\r\n") ? 2 : 1));
-        }
-
-        $marker = $closing === null ? '' : $tokens->all[$closing]->text;
-        $indentation = substr($marker, 0, strspn($marker, " \t"));
-
-        if ($indentation === '') {
-            return $text;
-        }
-
-        // String operations, not a pattern built from the indentation: PCRE refuses one that long.
-        $lines = explode("\n", $text);
-
-        foreach ($lines as $number => $line) {
-            if (str_starts_with($line, $indentation)) {
-                $lines[$number] = substr($line, strlen($indentation));
-            }
-        }
-
-        return implode("\n", $lines);
     }
 }

@@ -9,6 +9,7 @@ use Iconshed\Core\Scanning\KnownPrefixes;
 use Iconshed\Core\Scanning\Php\IconCalls;
 use Iconshed\Core\Scanning\Php\PhpStringExtractor;
 use Iconshed\Core\Scanning\Php\PhpTokens;
+use Iconshed\Core\Scanning\Php\StringTexts;
 use Iconshed\Core\Scanning\SourceFile;
 use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -81,6 +82,10 @@ final class PhpIconCallsTest extends TestCase
         yield 'quoted getter in brackets in braces' => ["\$a->{(('getIcon'))}(\$b);", null];
         yield 'quoted favicon in brackets in braces' => ["\$a->{('favicon')}(\$b);", null];
         yield 'getter in a heredoc in braces' => ["\$a->{<<<X\n  getIcon\n  X}(\$b);", null];
+        yield 'getter only by the escapes of a nowdoc' => ["\$a->{<<<'X'\n\\x67etIcon\nX}(\$b);", '$b'];
+        yield 'getter by the escapes of a heredoc' => ["\$a->{<<<X\n\\x67etIcon\nX}(\$b);", null];
+        yield 'no icon method by the escapes of a nowdoc' => ["\$a->{<<<'X'\n\\x69con\nX}(\$b);", null];
+        yield 'icon method in an indented heredoc with a variable' => ["\$a->{<<<X\n  {\$c}Icon\n  X}(\$b);", '$b'];
         yield 'getter in a nowdoc in brackets in braces' => ["\$a->{(<<<'X'\ngetIcon\nX)}(\$b);", null];
         yield 'part of a name in brackets in braces that is a getter alone' => ["\$a->{(\$b.'getIcon')}(\$c);", '$c'];
         yield 'part of a name in two brackets in braces that is a getter alone' => ["\$a->{(\$b).('getIcon')}(\$c);", '$c'];
@@ -208,7 +213,7 @@ final class PhpIconCallsTest extends TestCase
     public function test_knows_constants_of_broken_code_only_outside_blocks(string $code, bool $isKnown): void
     {
         $tokens = new PhpTokens(PhpToken::tokenize('<?php '.$code), '<?php '.$code);
-        $calls = new IconCalls($tokens, false);
+        $calls = new IconCalls($tokens, new StringTexts($tokens), false);
         $argument = null;
 
         for ($index = 0; $argument === null && $index < $tokens->count; $index++) {

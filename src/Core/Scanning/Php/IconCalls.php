@@ -17,7 +17,7 @@ final readonly class IconCalls
      * @param  bool  $isBroken  Whether the file has a syntax error. Its arguments can be cut short or mixed with other
      *                          code in more ways than can be told apart, so none of them is known.
      */
-    public function __construct(private PhpTokens $tokens, private bool $isBroken)
+    public function __construct(private PhpTokens $tokens, private StringTexts $texts, private bool $isBroken)
     {
         $this->escapes = new StringEscapes;
         $this->knownResults = new KnownResults($tokens, new KnownConstants($tokens), new ImportedLiterals($tokens));
@@ -87,22 +87,29 @@ final readonly class IconCalls
                 $index = $this->tokens->closingOf($index) ?? $end;
             }
 
-            $text = ($this->tokens->all[$index] ?? null)?->text;
-            $name = match (true) {
-                $text === null => '',
-                $this->tokens->is($index, T_CONSTANT_ENCAPSED_STRING) => $this->escapes->inLiteral($text),
-                // The indentation of a heredoc and the line break before its end are not part of it.
-                $this->tokens->is($index, T_ENCAPSED_AND_WHITESPACE) => $this->escapes->inDoubleQuotes(trim($text)),
-                default => '',
-            };
+            $name = $this->nameAt($index);
 
             // A name that could not be read can be one: better a usage too many than a missed one.
-            if ($name === null || ($isWhole ? $this->isIconName($name) : $this->endsInIcon($name))) {
+            if ($name === false || ($name !== null && ($isWhole ? $this->isIconName($name) : $this->endsInIcon($name)))) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * @return string|false|null The text of the string at the token, or of a later part of a string with variables;
+     *                           false if it could not be read, null for other tokens.
+     */
+    private function nameAt(int $index): string|false|null
+    {
+        $isLaterPart = $this->tokens->is($index, T_ENCAPSED_AND_WHITESPACE) && ! $this->tokens->is($index - 1, '"', T_START_HEREDOC);
+
+        // Only its end counts; the line break before the end of a heredoc is not part of it.
+        return $isLaterPart
+            ? $this->escapes->inDoubleQuotes(rtrim($this->tokens->all[$index]->text)) ?? false
+            : $this->texts->textAt($index);
     }
 
     /**
