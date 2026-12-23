@@ -5,7 +5,7 @@
 ## Scope
 
 - Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`.
-- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. If the name cannot be resolved for sure, a name that ends in `Heroicon` is reported as dynamic. The forms include:
+- Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. If the name cannot be resolved for sure, as after an import that a syntax error cuts short, any class name followed by `::` and the name of a case of the enum is reported as dynamic, as in [S-112](S-112-text-scan-fallback.md), so that an alias is not lost. The forms include:
   - an import of the enum or of a namespace above it, each also with an alias or in a group, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`;
   - the fully qualified name, and the same name without the leading `\` in a file without a namespace, which is every Blade view;
   - a name relative to the namespace of the file, with or without `namespace\`;
@@ -13,7 +13,7 @@
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
-- `KnownConstants` of S-103 decides only whether an icon call is dynamic. It takes fewer names as the enum: names that start with `namespace\`, and names in a file with several namespaces, stay dynamic there. With this card it takes every name this extractor recognises, so that an icon call does not give a dynamic usage in addition.
+- `KnownConstants` of S-103 decides only whether an icon call is dynamic. It takes the enum only through an import or a leading `\`, and in a file with several namespaces only through the latter; every other name stays dynamic there. With this card it takes every name this extractor recognises, so that an icon call does not give a dynamic usage in addition.
 - Out of scope: `FilamentIcon::resolve` aliases (v0.2).
 
 ## Finding for the open decision
@@ -35,6 +35,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 - Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition; so does each form the tests of S-103 list as known.
 - In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
 - An unknown case is a warning with file and line, not a crash.
+- A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage.
 - `Heroicon::from($x)` and `Heroicon::{$x}` are reported as dynamic.
 
 ## Tests
