@@ -8,7 +8,8 @@
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
-- `KnownConstants` of S-103 then takes such a relative name as known too. Until this card is built it reports it as dynamic in an icon call.
+- No form may fall between the extractors: every name that `KnownConstants` of S-103 takes as a case of the enum, in PHP or in Blade, must be recognised here, also through an import of a namespace above it, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`. A form left out would be reported by neither.
+- `KnownConstants` then takes such a relative name as known too. Until this card is built it reports it as dynamic in an icon call.
 - Out of scope: `FilamentIcon::resolve` aliases (v0.2).
 
 ## Finding for the open decision
@@ -28,6 +29,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 - Every enum case maps to the name Filament itself produces.
 - Another class called `Heroicon` is not matched, in PHP and in Blade files.
 - `['icon' => namespace\Filament\Support\Icons\Heroicon::OutlinedHome]` in a file without a namespace gives `heroicon-o-home`, and the same name in an icon call gives no dynamic usage in addition. `:icon="namespace\Filament\Support\Icons\Heroicon::OutlinedHome"` in a Blade file gives it too.
+- A test runs each form of the enum's name that the tests of S-103 list as known, and the forms for Blade files, through this extractor, and each gives the icon names.
 - An unknown case is a warning with file and line, not a crash.
 - `Heroicon::from($x)` and `Heroicon::{$x}` are reported as dynamic.
 
