@@ -26,8 +26,9 @@ reviews:
         a missed icon can later be deleted while it is in use. Extra reports are acceptable.
         Give a concrete PHP input for every missed icon. Report every variant of one root cause
         in one finding. Do not repeat a gap that an accepted ADR in docs/adr/ allows, or that a card
-        on the base branch records as accepted by the owner, unless this pull request makes it worse.
-        Report a gap that a card only plans to close, and name the card.
+        on the base branch says the owner decided or accepted for that exact case, unless this pull
+        request makes it worse. Report a gap that a card only plans to close, and name the card.
+        When in doubt, report.
     - path: 'docs/**'
       instructions: >-
         docs/design.md is the source of truth and is written in Turkish on purpose.
