@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-24
-- **Affects:** `docs/design.md`, "Kapsam", "Komutlar", "Taranacak yerler", "Laravel Rust ve ortak spesifikasyon" and "Yol haritası"; `AGENTS.md`, `README.md` and `config/iconshed.php`; cards S-102 to S-107 and S-116
+- **Affects:** all of `docs/design.md`; `AGENTS.md`, `README.md` and `config/iconshed.php`; the cards in `docs/sprints/`
 
 ## Context
 
@@ -29,13 +29,14 @@ Approved by the owner on 2026-12-24:
 
 ## Consequences
 
-- Where the design, a card, an older ADR, `AGENTS.md`, the README, the config or a review rule says otherwise, this ADR counts until they are corrected.
+- Where an older ADR, a finished card or the config says otherwise, this ADR counts.
+- After the release the owner decides whether `sync` follows, and in which form.
 - The rule that a usage too many is better than a missed icon no longer holds for what `icons:check` fails on.
 
-## Proposals, not decided yet
+## Follow-up
 
-- S-105, S-106 and S-116 wait until `sync` is planned. S-102 then no longer depends on S-116.
-- The roadmap in the design gets new dates.
-- The README recommends `composer require --dev`, because nothing of this release runs in production. That ends when a release registers icon sets.
-- The list of the 60 projects and the script that reads them go into `research/`, so that anyone can check the rule on rare forms. A rare form becomes a known limit in the README.
-- After the first release the owner decides whether `sync` follows, and in which form.
+On 2026-12-25 the owner asked to bring all documents in line with this decision, to add cards for the work and to remove dropped ones. Done with it:
+
+- The [sprint README](../sprints/README.md) has the cards of the first release in order. S-105, S-106 and S-116 wait until `sync` is planned. Four cards are gone: three that had been dropped before, and a resolver for Filament's enum, for which [S-119](../sprints/S-119-missed-php-forms.md) proposes a simpler rule. Git keeps their text.
+- The design describes the first release, and its plan has steps instead of dates.
+- In the design and in the cards, everything is a proposal until the owner approves it, unless an ADR, a finished card or the text itself names it as decided.

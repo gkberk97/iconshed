@@ -1,64 +1,47 @@
-# Sprint cards: core phase
+# Sprint cards
 
-25 December 2026 - 7 January 2027. Source: [design document](../design.md). A **proposed** card waits for the owner's approval of its open questions; parts already decided are in the ADRs.
+The work for the first release, `icons:list` and `icons:check`. Its scope is decided in [ADR-0007](../adr/0007-first-release-scope.md), and the [design document](../design.md) (in Turkish) describes the whole. A card names the [known findings](../known-findings.md) it settles: the finding holds the evidence, the card the work.
+
+A **proposed** card waits for the owner's approval. What neither an ADR nor the card itself names as decided is a proposal, also outside "Open questions". The open questions, and any decision of the owner that the card would change, need an answer before the work starts.
+
+## First release, in this order
+
+| Card | Title | Depends on | Status |
+| --- | --- | --- | --- |
+| [S-117](S-117-small-fixes.md) | Small fixes in the scanner, the tests and CI | - | proposed, next |
+| [S-107](S-107-corpus-tests.md) | The 60 projects as a repeatable measurement | - | proposed |
+| [S-118](S-118-simpler-php-extractor.md) | A simpler `PhpString` extractor | S-107 | proposed |
+| [S-119](S-119-missed-php-forms.md) | Icon forms that PHP files still hide | S-107, S-118 | proposed |
+| [S-102](S-102-blade-extractors.md) | Icons in Blade views | S-107, S-118, S-119 | proposed |
+| [S-120](S-120-scanned-folders.md) | Scan the whole project | S-107, S-102 | proposed |
+| [S-121](S-121-icon-sets.md) | Icon sets of the running application | - | proposed |
+| [S-122](S-122-icons-list.md) | The command `icons:list` | S-102, S-119, S-120, S-121 | proposed |
+| [S-123](S-123-icons-check.md) | The command `icons:check` | S-122 | proposed |
+| [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
+| [S-124](S-124-first-release.md) | First release | all above | proposed |
+
+Why this order: S-107 shows what each later change does in real projects. S-118 comes before S-119 and S-102, because both build on the extractor. S-108 and S-121 need no other card and can move forward.
+
+## Waiting for `sync`
+
+The first design also wrote the used icons into the project and deleted the others. After the first release the owner decides whether that follows, and in which form. Findings F-24 to F-33 come first: some of them change these cards.
+
+| Card | Title | Depends on | Status |
+| --- | --- | --- | --- |
+| [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-116 | waits for `sync` |
+| [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | waits for `sync` |
+| [S-116](S-116-incomplete-scan-warnings.md) | Mark warnings that mean an incomplete scan | - | waits for `sync` |
+
+## Done
 
 | Card | Title | Depends on | Status |
 | --- | --- | --- | --- |
 | [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - | done, PR #1 |
-| [S-102](S-102-blade-extractors.md) | `BladeComponent`, `BladeDirective` and `BladeString` extractors | S-101, S-103 (prefix list), S-116 | proposed |
 | [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | done, PR #10 |
-| [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101, S-116 | proposed |
-| [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101, S-116 | proposed |
-| [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | proposed |
-| [S-107](S-107-corpus-tests.md) | Corpus test setup | S-101 to pin results; selection can start earlier | proposed |
-| [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
 | [S-109](S-109-static-analysis.md) | Local static analysis and architecture checks | - | done, PR #6 |
 | [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | done, PR #7 |
-| [S-111](S-111-broken-icon-arguments.md) | Icon arguments in files with a syntax error | S-103 | dropped, the warning is enough |
-| [S-112](S-112-text-scan-fallback.md) | Text scan for files the tokenizer cannot read | S-103 | dropped, the warning is enough |
-| [S-113](S-113-guarded-class-constants.md) | Constants of a class behind a guard | S-103 | dropped, no constant is known |
 | [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | done, PR #10 |
-| [S-116](S-116-incomplete-scan-warnings.md) | Mark warnings that mean an incomplete scan | S-103 | proposed, next |
 
-The number after S-114 was planned for a card that was not opened and is not used again; its subject is the known limit in [S-103](S-103-php-string-extractor.md).
+Laravel 11 support was added without a card ([ADR-0003](../adr/0003-support-laravel-11.md), PR #2).
 
-Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102, S-104 and S-105 must be done before the commands phase: until S-102, no extractor reads Blade files, so every project with views has an incomplete scan, and by the design `--prune` relies on the annotations and custom patterns of S-105. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
-
-## Changes from the split in the handoff
-
-- **File discovery is part of S-101.** Included paths, excluded directories and "a bad file becomes a warning" had no card.
-- **S-103 comes before S-102.** `<x-heroicon-o-home />` can only be told apart from an ordinary component by a known prefix.
-
-## Not covered by any card
-
-The per-set mapping from blade-icons names to Iconify names (`heroicon-o-home` to `heroicons:home`) is needed by the downloader. It is proposed for the commands phase; S-103 only creates the prefix data.
-
-Laravel 11 support was added outside the cards (PR #2, [ADR-0003](../adr/0003-support-laravel-11.md)).
-
-Questions for the commands phase, found while reviewing S-101 and planning S-103:
-
-- **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon, and so can a file skipped because it is too large or could need more memory than is left, a PHP file with short open tags that the scan did not read as code, and any file with a syntax error, where a stray quote or comment can hide a call from the tokenizer. The design has no rule for this. Decided by the owner on 2026-12-24: `--prune` refuses while a file could not be scanned completely; no second scan tries to read such a file ([S-112](S-112-text-scan-fallback.md)). [S-116](S-116-incomplete-scan-warnings.md) marks these warnings and holds what is still open: some kinds, how a project accepts such a path or a dynamic usage, and what `check` and `sync` do.
-- **Names the scan misses without a warning.** `$i = 'bi-up'; $i . '-fill'` outside an icon call, a prefix that is put together or comes from a variable, such as `'bi' . '-' . $n` or `"{$set}-home"`, placeholders such as `'bi-{n}'`, and Blade code in PHP strings (below). Proposal: settle these open questions of [S-103](S-103-php-string-extractor.md) and [S-102](S-102-blade-extractors.md) before `--prune` is released.
-- **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
-- **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read each set's own config, such as `blade-heroicons.prefix`? Fixed data from `spec/` is not enough, because a project can change the prefix.
-- **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.
-
-Question for S-102, found while measuring S-103:
-
-- **Blade code in PHP strings.** A heredoc such as `Blade::render(<<<'BLADE' ... icon="tabler-plus" ... BLADE)` contains icons that no extractor finds: 4 quoted names in 2 of 60 projects. An ordinary string such as `Blade::render('<x-heroicon-o-home />')` has the same gap, but no such tag occurs in the PHP files of these projects. The design allows no missed icon. Proposal: `BladeString` and `BladeComponent` also read the strings of PHP files, heredocs included.
-
-Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-list-fallback.md):
-
-- Build the prefix list: the sets in use, or the seven sets in `spec/` if there are none.
-- Add a config key for further sets, and let `sync` and `check` warn about names with the prefix of one of the seven sets that is not in the list.
-- Remove the `export-ignore` of the prefix data in `.gitattributes`, so that the released package contains it.
-
-A test on a macOS machine, decided by the owner on 2026-12-21:
-
-- **Links and letter case.** On a case-insensitive volume, an absolute link target spelled with other letter case than the project path may be taken as outside the project, so the linked file is skipped with a warning ([S-103](S-103-php-string-extractor.md)). CI has no macOS runner, so this is unverified. Run the `SourceFinder` tests on a Mac, with such a link, and fix it if the case is real.
-
-Checks the commands phase must add, from [S-110](S-110-system-checks.md):
-
-- Run the commands in `tests/EndToEnd/install.sh` and check their exit codes.
-- Test that production makes no network request and that `--prune` deletes only files in the lock file.
-- Measure the time and memory targets of the design.
+A number that is missing here belonged to a card that was dropped or never opened. It is not used again; Git keeps the text of the dropped cards.

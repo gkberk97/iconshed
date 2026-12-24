@@ -1,13 +1,14 @@
 # S-105: `Annotation` and `Custom` extractors
 
-**Goal:** let developers declare icons the scan cannot see, and support projects with their own icon helpers (14% of those measured).
+**Waits for `sync`.** Finding F-34 of the [known findings](../known-findings.md) proposes to leave the `Custom` patterns out until a project asks for them. For the first release, [S-123](S-123-icons-check.md) plans one list in the config for what a project accepts.
+
+**Goal:** let developers declare icons the scan cannot see, and support projects with their own icon helpers.
 
 ## Scope
 
-- `Annotation`: `{{-- icons: lucide:sun lucide:moon --}}` in Blade and `// icons: ...` in PHP. The syntax is documented in `spec/`, since the Rust crate shares it.
+- `Annotation`: `{{-- icons: heroicon-o-sun heroicon-o-moon --}}` in Blade and `// icons: ...` in PHP.
 - `Custom`: patterns from config, for example `@icon('lock')`, with the files they apply to.
-- Results record where they came from, so the lock file can store the reason `annotation`.
-- Every file these extractors read counts as a source file for the rules of [S-116](S-116-incomplete-scan-warnings.md). Which files `Annotation` reads is an open question.
+- Results record where they came from, if the lock file keeps the reason `annotation` ([S-106](S-106-lock-file.md)).
 - Out of scope: the `keep` list, which is read from config and not scanned.
 
 ## Acceptance criteria
@@ -17,7 +18,6 @@
 - A pattern that PCRE gives up on while it reads a file gives a warning with the file that marks the scan as incomplete.
 - An invalid custom pattern fails with a message naming the config key, before the scan starts.
 - A custom call with a variable argument is reported as dynamic.
-- With a custom pattern for `*.vue`, a link `Menu.vue` to a file outside the project marks the scan as incomplete, and a configured path with only `.vue` files gives no warning.
 
 ## Tests
 
@@ -25,12 +25,11 @@ Unit tests: one and several icons, multi-line Blade comment, `#` and `/* */` com
 
 ## Dependencies
 
-S-101; the warning kinds of S-116.
+S-116.
 
 ## Open questions
 
-- Does an annotation next to a dynamic usage also accept that usage for `--prune`? S-116 asks the owner whether each dynamic usage is accepted this way instead of by `keep`. If so, this card defines what "next to" means and records in the result which usage was accepted, with criteria for both. To be answered before this card starts.
-- Which files does `Annotation` read? The design says all, so the scan would open every image, and a large one, or a link to one outside the project, would mark it as incomplete. Proposal: PHP and Blade files, and those a custom pattern names. This changes `docs/design.md` and needs the owner's approval.
-- Custom pattern format: a full regular expression, or a simple form such as `@icon(*)`? Proposal: the simple form. It is safer, because a badly written expression cannot hang the scan.
-- Config key name and shape; the design leaves the format of the config file open.
-- Are `#` and `/* */` comments allowed as annotations? The design shows only `//`.
+- Does an annotation next to a dynamic usage also accept that usage for `--prune`? If so, this card defines what "next to" means. The same question stands in S-116.
+- Which files does `Annotation` read? The first design said all, so the scan would open every image. Proposal: PHP and Blade files, and those a custom pattern names.
+- Custom pattern format: a full regular expression, or a simple form such as `@icon(*)`? Proposal: the simple form. A badly written expression cannot hang the scan then.
+- Are `#` and `/* */` comments allowed as annotations? The first design shows only `//`.

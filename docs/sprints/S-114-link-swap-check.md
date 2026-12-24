@@ -44,7 +44,7 @@ Out of scope: hard links, which cannot be told from ordinary files; linked direc
 
 - A file replaced by a link to outside after it was found is skipped with a warning and its contents appear nowhere in the result. The accepted window above, hard links and files whose handle cannot be identified are the exceptions.
 - A single harmless change to a file during the scan (saved by an editor, renamed, deleted, changed by `git checkout` to anything but a link to outside, or a deploy that repoints the root's `current` link) ends in its contents, the "changed during the scan" warning, the not-regular warning if the file became a directory or a pipe, or the existing "could not be read" warning if it was already gone at the first open; never in the warning for a link to outside. Two changes during the check of one file may end there; nothing outside is read either way.
-- Files and links inside the project read as before; results for the 22,888 PHP files and the 60 projects do not change.
+- Files and links inside the project read as before; results for the 60 projects of S-103 do not change.
 - The scan of 1,000 files stays far below the 2 seconds of the design. Measured on 2026-12-23, median of 5 runs after one warm-up, Intel i5-13400F, PHP 8.5.4, OPcache off, WSL: 1,000 PHP files of the projects (2.4 MB) take 380 ms, against 353 ms without this check.
 
 ## Tests

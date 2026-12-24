@@ -13,11 +13,11 @@ Approved by the owner on 2026-12-20.
 
 ## Later checks
 
-These have no code to check yet. The sprint README lists them for the commands phase:
+These had no code to check yet. The cards of the commands hold them now:
 
-- `icons:sync`, `icons:check` and `icons:list` in the installation test, with their exit codes.
-- No network request in production, and `--prune` deletes only files in the lock file.
-- The time and memory targets of the design.
+- `icons:list` and `icons:check` in the installation test, with their exit codes: [S-122](S-122-icons-list.md) and [S-123](S-123-icons-check.md).
+- No network request and no written file, and the time and memory targets of the design: S-122.
+- `sync` gets its checks with its cards, such as that `--prune` deletes only files in the lock file.
 
 ## Acceptance criteria
 

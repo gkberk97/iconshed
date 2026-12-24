@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-20
-- **Affects:** `docs/design.md`, "Tarayıcı mimarisi"; cards S-102 and S-104
+- **Affects:** `docs/design.md`, "Tarayıcı mimarisi"; card S-102
 
 ## Context
 
@@ -27,3 +27,7 @@ In a random sample of 30 measured projects, 175 of 1,200 names (distinct per pro
 
 - Seven extractors instead of six.
 - Text in a Blade file that only looks like an icon name can be a false match; S-107 measures how often.
+
+## Since ADR-0007
+
+Added on 2026-12-25. What counts as an icon in a Blade file stays as decided here. How it is read is open again: [S-102](../sprints/S-102-blade-extractors.md) proposes one extractor for views instead of three, and [S-119](../sprints/S-119-missed-php-forms.md) a rule on the name of the class instead of `FilamentEnum`. A new ADR records it if the owner agrees. By the rule on rare forms in [ADR-0007](0007-first-release-scope.md), a view named like `menu.Blade.php` gets no code: none of the 60 projects has one.
