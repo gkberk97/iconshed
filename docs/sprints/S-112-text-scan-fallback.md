@@ -105,7 +105,7 @@ Out of scope: the rule for `--prune` itself, which belongs to the commands phase
 - Time and peak memory for the largest allowed file are measured with both readings, at least for an icon list, for escapes only, for names with escapes for `bi-a/*` repeated, for icon calls, `svg(` and the start of a library component repeated, and for line breaks only with one name, whose list of line starts takes memory, and are within the design's targets.
 - A file up to 512 KB that S-103 skips for memory, with or without a syntax error, reports its quoted names, such as `heroicon-o-home`, with the warning that blocks pruning, if the text scan fits into the memory left.
 - A file of any kind in the scope for which the text scan does not fit into the memory left gives the warning that blocks pruning and does not stop the run, checked with a real `memory_limit` in a process of its own.
-- Results for files without a syntax error, up to 512 KB, that S-103 scans do not change.
+- Results for files without a syntax error, up to 512 KB, that S-103 scans do not change, except for files of the fifth kind.
 
 ## Tests
 
