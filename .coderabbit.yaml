@@ -22,17 +22,21 @@ reviews:
   path_instructions:
     - path: 'src/Core/**'
       instructions: >-
-        Must depend only on PHP and itself. Look for icons that could be missed silently:
-        a missed icon can later be deleted while it is in use. Extra reports are acceptable.
-        Give a concrete PHP input for every missed icon. Report every variant of one root cause
-        in one finding. Only documents on the base branch can excuse a gap: do not repeat one that an
-        accepted ADR in docs/adr/ allows, or that a card in docs/sprints/ says the owner decided or
-        accepted for that exact case, unless this pull request makes it worse. Report a gap that a
-        card only plans to close, and name the card. When in doubt, report.
+        Must depend only on PHP and itself. The first release only lists and checks icons
+        (docs/adr/0007-first-release-scope.md). Look for wrong results, crashes and security problems:
+        an icon that is reported although it is none, an icon that is missed without a sign, and a file
+        that stops the scan. A missed form of code gets support only if one of the 60 measured projects
+        uses it (docs/sprints/S-103-php-string-extractor.md). Report any other missed form only with a
+        concrete input and a public project or official documentation that uses it: it becomes a known limit.
+        Report every variant of one root cause in one finding. Do not repeat a gap that the base branch
+        already lists in the README under "Known limits" or in docs/known-findings.md, or that an ADR or
+        a card there says the owner decided or accepted, unless this pull request makes it worse or
+        claims to settle it.
     - path: 'docs/**'
       instructions: >-
         docs/design.md is the source of truth and is written in Turkish on purpose.
         Report contradictions between the design, the ADRs and the cards, not style.
+        A statement marked "öneri" (proposal) in the design is not decided yet.
     - path: 'docs/sprints/**'
       instructions: >-
         Cards are plans. For a card that is not built in this pull request, report only
