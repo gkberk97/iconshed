@@ -25,9 +25,9 @@ reviews:
         Must depend only on PHP and itself. Look for icons that could be missed silently:
         a missed icon can later be deleted while it is in use. Extra reports are acceptable.
         Give a concrete PHP input for every missed icon. Report every variant of one root cause
-        in one finding. Do not repeat a gap that an accepted ADR in docs/adr/ allows, unless this
-        pull request makes it worse. Report a gap that only a card in docs/sprints/ describes, and
-        name the card: a card is a plan and closes nothing.
+        in one finding. Do not repeat a gap that an accepted ADR in docs/adr/ allows, or that a card
+        on the base branch records as accepted by the owner, unless this pull request makes it worse.
+        Report a gap that a card only plans to close, and name the card.
     - path: 'docs/**'
       instructions: >-
         docs/design.md is the source of truth and is written in Turkish on purpose.
@@ -35,7 +35,7 @@ reviews:
     - path: 'docs/sprints/**'
       instructions: >-
         Cards are plans. For a card that is not built in this pull request, report only
-        contradictions with the design, an ADR or shipped code, not missing detail.
+        contradictions with the design, an ADR, another card or shipped code, not missing detail.
   pre_merge_checks:
     title:
       mode: warning
