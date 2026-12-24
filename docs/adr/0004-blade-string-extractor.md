@@ -12,7 +12,7 @@ In a random sample of 30 measured projects, 175 of 1,200 names (distinct per pro
 
 ## Decision
 
-- `PhpString` reads PHP files, not Blade files.
+- `PhpString` reads PHP files, not Blade files. A Blade file is one that ends in exactly `.blade.php`, as Laravel tells them apart: it runs `menu.Blade.php` as plain PHP unless the file system ignores case. `PhpString` reads such a file, and the Blade extractors read it too.
 - A new extractor, `BladeString`, finds quoted names with a known prefix in `*.blade.php`.
 - A usage that `BladeDirective` or `BladeComponent` also matches is reported once: the scanner removes an exact usage with the same file, line and name as an earlier one.
 - A fragment such as `'heroicon-o-'` is reported as dynamic, and so are attributes such as `:icon="$icon"` and calls such as `->icon($icon)` in Blade files. The sample has 155 of these; without an owner they would be lost silently.
