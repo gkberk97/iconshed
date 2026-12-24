@@ -25,7 +25,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 | Path that is not a regular file when it is read | reader | incomplete, see the open questions |
 | File that is not valid UTF-8 but was scanned | scanner | incomplete, see the open questions |
 
-- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage in three places, and this card adds the warning in each: a string whose escapes PCRE cannot read, a text whose `sprintf` conversions it cannot judge (`KnownPrefixes::startsName`), and a plain name such as `'bi-y'` when the pattern for a whole name fails (`KnownPrefixes::isName`).
+- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage in three places, and this card adds the warning in each: a string whose escapes PCRE cannot read, a text whose `sprintf` conversions it cannot judge (`KnownPrefixes::startsName`), and a plain name such as `'bi-y'` when the pattern for a whole name fails (`KnownPrefixes::isName`). `SourceFile::hasValidEncoding` uses a pattern too: a failure there is reported as such, not as invalid UTF-8.
 - An empty list of paths, and each configured path in which the scan finds no source file, gives a warning that marks the scan as incomplete, also when other paths have files: an empty directory such as a submodule that was not checked out, or one with only excluded folders. Today each gives no files and no warning, so the icons used there would look unused. A source file is one that an extractor reads.
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
@@ -37,7 +37,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 - A link `logo.png` to a file outside the project leaves the scan complete; a link `Menu.php` to one does not.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
 - A scan that read a source file in each configured path and has no warnings is complete. One with an empty list of paths is incomplete and has a warning, and so is one with a filled and an empty directory.
-- With `pcre.backtrack_limit` set so low that the pattern fails, `"bi-\x78"` and `'bi-y'` each give an incomplete scan.
+- With `pcre.backtrack_limit` set so low that the pattern fails, `PhpString` itself gives the warning for `"bi-\x78"` and for `'bi-y'`. The test calls the extractor directly, because the encoding check of the scanner fails at the same limit and would hide a missing warning.
 - The usages found do not change.
 
 ## Tests
@@ -51,6 +51,7 @@ S-103.
 ## Open questions
 
 - Is the proposed kind right for the last five rows of the table? They are certain to block a project that has such a path or link on purpose, until its config or the link is changed. Proposal: yes, since each can hide a used icon.
+- What about a configured path that is empty on purpose? The design's default paths are `app/`, `resources/views/`, `routes/` and `config/`, and an application without views would never get a complete scan. Proposal: an empty path blocks only if the project configured it itself; an empty default path gives a harmless warning.
 - How does a project accept a file that can never be scanned completely, such as a code template with `class {{ name }}` or a PHP file with `<?mso-application x?>`? Without a way out, `--prune` refuses there for good, although the warnings say to check the icons by hand. Proposal: a config key that lists such files; their warnings no longer block, and the icons they use go into `keep`. The commands phase builds it, and the ADR names it.
 - Does one name in `keep` still lift the block of all dynamic usages? By the design `--prune` refuses on them only while the allowlist is empty, so adding the icons of one accepted file to `keep` would also let every other dynamic usage pass, and icons reached only through these could be deleted. Proposal: `keep` protects names and lifts no block; each dynamic usage is accepted on its own, by an annotation next to it. This changes `docs/design.md` and needs the owner's approval.
 - What do `check` and `sync` do after an incomplete scan? An icon used only in such a file is not found: `check` would pass although its SVG is missing, or call its SVG unused. The exit codes 0-3 of the design have no case for this. Proposal: `check` does not pass and reports no icon as unused; `sync` downloads what it found and shows the warnings.

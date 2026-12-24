@@ -117,7 +117,8 @@ Approved by the owner on 2026-12-20.
 
 ## Open questions
 
-Found by the independent reviews on 2026-12-24. The owner decides whether a later card covers them. To be settled before `--prune` is released, since both miss an icon without a warning.
+Found by the independent reviews on 2026-12-24. The owner decides whether a later card covers them. To be settled before `--prune` is released, since each misses an icon without a warning.
 
 - **Names continued through a variable, a property or the result of a call**, as in `$i = 'bi-up'; $i . '-fill'`. See "Known limit" in the decisions, with the count. Proposal: accept them as the constants are, since following values needs an analysis of the whole program; `keep` and annotations cover such an icon.
+- **A prefix that is put together**, as in `'bi' . '-' . $n`, `'bi' . '-up'` or `implode('-', ['bi', $n])`, gives nothing: no string starts with a known prefix and `-`. No PHP file of the 60 projects joins one of the nine prefixes, written alone in quotes, with a `.` (2026-12-24); other forms such as `implode` were not counted. Proposal: report a string that is a prefix alone, followed by a `.`, as dynamic, and accept the rest as a known limit.
 - **Placeholders other than those of `sprintf`.** This form does not occur in the PHP files of the 60 projects. `'bi-{n}'` for `str_replace` or `'bi-:name'` for `strtr` gives nothing. Reporting every text that starts with a prefix would also report prose.
