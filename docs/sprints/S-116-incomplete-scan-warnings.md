@@ -8,7 +8,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 
 - `ScanWarning` gets a kind, an enum with one value for each reason, such as a syntax error or a file above 512 KB. Each value says whether it can hide a used icon. A command can then tell two warnings on one path apart without reading the message. `ScanResult` says whether the scan is complete.
 - **In doubt, incomplete.** A warning counts as harmless only if it cannot hide a used icon. One warning that covers several cases, such as the finder's for an entry without access, a broken link or a pipe, takes the kind of the worst of them.
-- **Source file:** a file whose name ends in `.php` in any letter case, Blade views included, or that a `Custom` pattern of [S-105](S-105-annotation-custom-extractors.md) names. Other files do not count, also if the `Annotation` extractor reads them. The finder decides this by the name alone.
+- **Source file:** a file whose name ends in `.php` in any letter case, Blade views included. The finder decides this by the name alone. [S-105](S-105-annotation-custom-extractors.md) adds the other files its extractors read, so the definition stays in one place that a later card can extend.
 - A link to a file outside the project has two kinds: incomplete for a source file, and harmless for another file, such as `logo.png`. That holds only where the scan knows that the path is a file. A broken link or an entry without access can stand for a directory with views, so it stays incomplete whatever its name; the project removes the link or accepts the path (see the open questions).
 - Every warning the code gives on 2026-12-24, with the proposed kind. The three warnings this card adds, below the table, are incomplete too:
 
@@ -39,7 +39,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 - A link `logo.png` to a file outside the project leaves the scan complete; a link `Menu.php` to one does not.
 - A UTF-16 file, with and without a byte order mark, gives an incomplete scan; a file with one Latin-1 `é` in a comment leaves it complete.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
-- A scan that read a source file in each configured path and has no warnings is complete. One with an empty list of paths is incomplete and has a warning, and so is one with a filled and an empty directory.
+- A scan that found a source file in each configured path and has no warnings is complete. One with an empty list of paths is incomplete and has a warning, and so is one with a filled and an empty directory.
 - With `pcre.backtrack_limit` set so low that the pattern in question fails (0 fails them all; at 1 the one for getters still works with JIT), `PhpString` itself gives the warning for `"bi-\x78"`, for `'bi-y'`, for `->icon('bi-y' === $b ? 'x' : 'y')` and for `$a->getIcon($b)`. The test calls the extractor directly, because the encoding check of the scanner fails at the same limit and would hide a missing warning.
 - The usages found do not change.
 

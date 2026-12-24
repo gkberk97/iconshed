@@ -42,7 +42,6 @@ Dynamic icons in the same 30 projects that only `BladeString` reports: 147 bound
 - `menu.Blade.php` reports the icons of its Blade code.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
 - A view on which a pattern fails at PCRE's limits gives a warning that marks the scan as incomplete.
-- A link `menu.blade.php` to a file outside the project marks the scan as incomplete, since an extractor now reads Blade files.
 
 ## Tests
 
