@@ -20,7 +20,7 @@
 | [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | done, PR #10 |
 | [S-116](S-116-incomplete-scan-warnings.md) | Mark warnings that mean an incomplete scan | S-103 | proposed, next |
 
-Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102, S-104 and S-105 must be done before the commands phase: a file that no extractor reads gives no warning, so without S-102 icons used only in Blade files would look unused, and S-105 brings the annotations that S-116 proposes for accepting a dynamic usage. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
+Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102, S-104 and S-105 must be done before the commands phase: until S-102, no extractor reads Blade files, so every project with views has an incomplete scan, and S-105 brings the annotations that S-116 proposes for accepting a dynamic usage. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
 ## Changes from the split in the handoff
 
