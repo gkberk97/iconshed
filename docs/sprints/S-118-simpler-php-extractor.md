@@ -10,7 +10,7 @@ Settles F-11, F-12 and F-13 of the [known findings](../known-findings.md), the 1
 - **One rule at a time,** each in its own commit with the comparison of [S-107](S-107-corpus-tests.md). The largest candidates are the known icon arguments (`KnownResults`), names in brackets that a concatenation continues (`ContinuedGroups`), escapes in strings (`StringEscapes`) and the `sprintf` patterns of `KnownPrefixes`.
 - **What stays in any case:** a plain string, and a ternary whose results are plain strings or `null`, are not dynamic. S-102 needs that for bound attributes. The escapes that PHP reads in a double-quoted string are still read, also with a capital `\X41`.
 - A file with a syntax error gives a warning and is not scanned, whatever its size.
-- The 512 KB limit stands in `SourceFile` alone, the tokens of the syntax check are used for the scan, and only the reader checks where a link leads.
+- The 512 KB limit stands in `SourceFile` alone, the tokens of the syntax check are used for the scan, and only the reader checks where a link leads. A link to a file outside the project then gives a warning only if the scan reads such a file: `Menu.php` does, `logo.png` no longer. That changes [ADR-0002](../adr/0002-excluded-directories.md) and the design, so the ADR of this card names both.
 - S-102 can use the name rule `IconCalls::isIconName` and the checks that run before a file is tokenized. Both are private today.
 - The rules that remain are written down once, short and without their history, in place of the decisions in S-103.
 
