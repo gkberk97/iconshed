@@ -4,7 +4,7 @@
 
 ## Scope
 
-- Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`. A view in other letter case, such as `menu.Blade.php`, is read by the rules of both, as in [S-102](S-102-blade-extractors.md); the scanner removes the names found twice.
+- Recognise cases of `Filament\Support\Icons\Heroicon` in `*.php`, and in `*.blade.php`, as in `:icon="Heroicon::OutlinedHome"`. A view in other letter case, such as `menu.Blade.php`, is read once as each, as a PHP file with its Blade comments included, as in [S-102](S-102-blade-extractors.md); the scanner removes the names found twice.
 - Every name that PHP resolves to the enum counts, whatever its form and wherever it stands, since outside an icon call no other extractor would report it: resolve the name by PHP's rules, with the namespace and the imports that hold at that place, instead of matching a list of forms. The forms include:
   - an import of the enum or of a namespace above it, each also with an alias or in a group, as in `use Filament\Support\Icons as I;` and `I\Heroicon::Home`;
   - the fully qualified name, and the same name without the leading `\` in a file without a namespace, which is every Blade view;

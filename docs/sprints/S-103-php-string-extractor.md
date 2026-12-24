@@ -67,7 +67,7 @@ The largest file in the 60 projects has 293 KB. The reader stops after 512 KB, s
 - A prefix matches only as a whole segment followed by `-`.
 - Strings in comments are not counted.
 - The reported line is where the string with the icon name starts, or where the method name of a dynamic call stands. [S-102](S-102-blade-extractors.md) needs this to remove duplicates.
-- `PhpString` does not accept `*.blade.php` files ([ADR-0004](../adr/0004-blade-string-extractor.md)). It does accept the name in other letter case, such as `menu.Blade.php`, which is a view only where the case of file names does not count and plain PHP elsewhere. It reads such a file as PHP, Blade comments included ([S-102](S-102-blade-extractors.md)).
+- `PhpString` does not accept `*.blade.php` files ([ADR-0004](../adr/0004-blade-string-extractor.md)). It does accept the name in other letter case, such as `menu.Blade.php`, which Laravel can run as plain PHP. It reads such a file as PHP, Blade comments included ([S-102](S-102-blade-extractors.md)).
 - `composer.json` lists `ext-tokenizer` under `require`; S-109 added it under `require-dev`.
 - Scan time is measured (5 runs, median, environment recorded) and compared with the target: 1,000 Blade and 1,000 PHP files in under 2 seconds.
 
