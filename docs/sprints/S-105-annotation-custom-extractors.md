@@ -27,6 +27,7 @@ S-101; the warning kinds of S-116.
 
 ## Open questions
 
+- Does an annotation next to a dynamic usage also accept that usage for `--prune`? S-116 asks the owner whether each dynamic usage is accepted this way instead of by `keep`. If so, this card defines what "next to" means and records in the result which usage was accepted, with criteria for both. To be answered before this card starts.
 - Custom pattern format: a full regular expression, or a simple form such as `@icon(*)`? Proposal: the simple form. It is safer, because a badly written expression cannot hang the scan.
 - Config key name and shape; the design leaves the format of the config file open.
 - Are `#` and `/* */` comments allowed as annotations? The design shows only `//`.
