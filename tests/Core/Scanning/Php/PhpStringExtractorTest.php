@@ -145,6 +145,10 @@ final class PhpStringExtractorTest extends TestCase
         yield 'long array in a long array' => ["\$a = array(array('bi-a'))[0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic array(array('bi-a'))[0][\$b] . \$d"]];
         yield 'long array in an array' => ["\$a = [array('bi-a')][0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic [array('bi-a')][0][\$b] . \$d"]];
         yield 'long arrays in a ternary' => ["\$a = (\$c ? array('bi-a') : array('bi-c'))[\$b] . \$d;", ['1 exact bi-a', "1 dynamic (\$c ? array('bi-a') : array('bi-c'))[\$b] . \$d", '1 exact bi-c']];
+        yield 'name after a variable in the same string' => ['$a = "{$b}bi-x";', ['1 dynamic "{$b}bi-x"']];
+        yield 'name after several variables' => ["\$a = \"\$b[0]{\$c['d']}\$e->f{\$g}bi-\$h\" . 'i';", ["1 dynamic \"\$b[0]{\$c['d']}\$e->f{\$g}bi-\$h\" . 'i'"]];
+        yield 'name after a variable in an indented heredoc' => ["\$a = <<<X\n  {\$b}bi-x\n  X;", ["1 dynamic <<<X\n  {\$b}bi-x\n  X"]];
+        yield 'other text after a variable' => ["\$a = \"{\$b} done\" . \"{\$b} bi-x\" . \"a{\$b}bi-x\" . <<<X\n  {\$b}  bi-x\n  X;", []];
         yield 'method named match' => ["\$a = A::match(\$c)('bi-a') . \$b;", ['1 exact bi-a']];
         yield 'method named array' => ["\$a = (A::array('bi-a')) . \$d; \$c = A::array('bi-a')[\$b] . \$d;", ['1 exact bi-a', '1 exact bi-a']];
         yield 'function that returns an array in continued brackets' => ["\$a = (\$c ? (function (): array { return ['bi-a']; })()[0] : '') . \$d;", ['1 exact bi-a']];
@@ -456,7 +460,7 @@ final class PhpStringExtractorTest extends TestCase
         }
 
         $this->assertSame(['1 dynamic $c', '1 dynamic "ic\x6fn"', '1 dynamic "bi-\x78"', '1 dynamic "bi-\x78".$b', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
-        $this->assertSame(['1 dynamic $c', '1 dynamic $d'], $laterParts);
+        $this->assertSame(['1 dynamic $c', '1 dynamic "{$b}ic\x6fn"', '1 dynamic $d', "1 dynamic <<<X\n{\$b}ic\\x6fn\nX"], $laterParts);
     }
 
     private function extractor(): PhpStringExtractor
