@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - | done, PR #1 |
 | [S-102](S-102-blade-extractors.md) | `BladeComponent`, `BladeDirective` and `BladeString` extractors | S-101, S-103 (prefix list) | proposed |
-| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | in review |
+| [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | done, PR #10 |
 | [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101 | proposed |
 | [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101 | proposed |
 | [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | proposed |
@@ -14,12 +14,12 @@
 | [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
 | [S-109](S-109-static-analysis.md) | Local static analysis and architecture checks | - | done, PR #6 |
 | [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | done, PR #7 |
-| [S-111](S-111-broken-icon-arguments.md) | Icon arguments in files with a syntax error | S-103 | proposed |
-| [S-112](S-112-text-scan-fallback.md) | Text scan for files the tokenizer cannot read | S-103, S-102, S-104 | proposed |
+| [S-111](S-111-broken-icon-arguments.md) | Icon arguments in files with a syntax error | S-103 | dropped, the warning is enough |
+| [S-112](S-112-text-scan-fallback.md) | Text scan for files the tokenizer cannot read | S-103 | dropped, the warning is enough |
 | [S-113](S-113-guarded-class-constants.md) | Constants of a class behind a guard | S-103 | dropped, no constant is known |
-| [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | in review, with S-103 |
+| [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | done, PR #10 |
 
-Suggested order: S-101, S-109, S-103, S-102, S-104, S-105. S-112 and S-104 must be done before the commands phase: until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
+Suggested order: S-101, S-109, S-103, S-102, S-104, S-105. S-104 must be done before the commands phase: until then, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
 ## Changes from the split in the handoff
 
@@ -34,7 +34,7 @@ Laravel 11 support was added outside the cards (PR #2, [ADR-0003](../adr/0003-su
 
 Questions for the commands phase, found while reviewing S-101 and planning S-103:
 
-- **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon, and so can a file that only the text scan of [S-112](S-112-text-scan-fallback.md) read, because it cannot see dynamic calls, a file skipped because it is too large or could need more memory than is left, a PHP file with short open tags that the scan did not read as code, and any file with a syntax error, where a stray quote or comment can hide a call from the tokenizer. The design has no rule for this. Proposal: `--prune` refuses while such warnings exist, and `ScanWarning` gets a kind that marks them.
+- **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon, and so can a file skipped because it is too large or could need more memory than is left, a PHP file with short open tags that the scan did not read as code, and any file with a syntax error, where a stray quote or comment can hide a call from the tokenizer. The design has no rule for this. Decided by the owner on 2026-12-24: `--prune` refuses while a file could not be scanned completely; no second scan tries to read such a file ([S-112](S-112-text-scan-fallback.md)). Next, before S-102: `ScanWarning` gets a kind that marks these warnings, and an ADR records the rule. Open until then: whether a skipped link and a missing path stop pruning too.
 - **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
 - **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read each set's own config, such as `blade-heroicons.prefix`? Fixed data from `spec/` is not enough, because a project can change the prefix.
 - **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.
