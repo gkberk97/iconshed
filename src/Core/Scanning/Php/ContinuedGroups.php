@@ -42,7 +42,7 @@ final class ContinuedGroups
 
         $outer = $this->groupAround($index);
 
-        if ($this->tokens->is($index, '(') && $this->tokens->is($index - 1, T_MATCH)) {
+        if ($this->tokens->is($index, '(') && $this->tokens->is($index - 1, T_MATCH) && ! $this->isMethodName($index - 1)) {
             $this->matches[$closing + 1] = $index - 1;
         }
 
