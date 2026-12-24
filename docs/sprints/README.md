@@ -22,7 +22,7 @@
 
 The number after S-114 was planned for a card that was not opened and is not used again; its subject is the known limit in [S-103](S-103-php-string-extractor.md).
 
-Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102 and S-104 must be done before the commands phase, and S-105 too if the owner accepts the proposal of S-116: until S-102, no extractor reads Blade files, so every project with views has an incomplete scan, and S-105 brings the annotations that S-116 proposes for accepting a dynamic usage. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
+Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102, S-104 and S-105 must be done before the commands phase: until S-102, no extractor reads Blade files, so every project with views has an incomplete scan, and by the design `--prune` relies on the annotations and custom patterns of S-105. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
 ## Changes from the split in the handoff
 

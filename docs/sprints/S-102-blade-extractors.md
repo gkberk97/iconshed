@@ -41,7 +41,7 @@ Dynamic icons in the same 30 projects that only `BladeString` reports: 147 bound
 - An exact usage is reported once, even when two extractors could match it. The same name at another place is another usage. This includes `svg('heroicon-o-home')` in a PHP file, which `BladeDirective` and `PhpString` both match. A dynamic usage such as `svg('heroicon-o-'.$name)` can be listed by two extractors; this does not change what `check` and `--prune` decide.
 - `menu.Blade.php` reports the icons of its Blade code.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
-- A scan with the extractors of this card that read all its views is complete, those named like `menu.Blade.php` included.
+- With `PhpString` and the extractors of this card, a view that was read without a warning no longer marks the scan as incomplete, also one named like `menu.Blade.php`.
 - A view on which a pattern fails at PCRE's limits gives a warning that marks the scan as incomplete.
 
 ## Tests
