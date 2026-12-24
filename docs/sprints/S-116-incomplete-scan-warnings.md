@@ -8,6 +8,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 
 - `ScanWarning` gets a kind, an enum, that tells a warning that can hide a used icon from one that cannot. `ScanResult` says whether the scan is complete.
 - **In doubt, incomplete.** A warning counts as harmless only if it cannot hide a used icon. One warning that covers several cases, such as the finder's for an entry without access, a broken link or a pipe, takes the kind of the worst of them.
+- The warning for a file that no extractor would read by its name, such as a link `logo.png` to an image outside the project, is harmless. That holds only where the scan knows that the path is a file. A broken link or an entry without access can stand for a directory with views, so it stays incomplete whatever its name; the project removes the link or accepts the path (see the open questions).
 - Every warning the code gives on 2026-12-24, with the proposed kind. The two warnings this card adds, below the table, are incomplete too:
 
 | Warning | Given by | Kind |
@@ -20,12 +21,12 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 | Short open tags the scan did not read as code | `PhpString` | incomplete |
 | Configured path that is empty, absolute or outside the project, in an excluded directory, or missing | finder | incomplete, see the open questions |
 | Linked directory, inside the project or not | finder | incomplete, see the open questions |
-| Linked file that leads outside the project | finder, reader | incomplete, see the open questions |
+| Linked file that leads outside the project | finder, reader | incomplete if an extractor would read it, see the open questions |
 | Path that is not a regular file when it is read | reader | incomplete, see the open questions |
 | File that is not valid UTF-8 but was scanned | scanner | incomplete, see the open questions |
 
-- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage for a string whose escapes PCRE cannot read, and for a text whose `sprintf` conversions it cannot judge, so this card adds the warning there.
-- An empty list of paths gives a warning that marks the scan as incomplete. Today it gives no files and no warning, so every icon would look unused.
+- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage in three places, and this card adds the warning in each: a string whose escapes PCRE cannot read, a text whose `sprintf` conversions it cannot judge (`KnownPrefixes::startsName`), and a plain name such as `'bi-y'` when the pattern for a whole name fails (`KnownPrefixes::isName`).
+- A scan that finds no source file gives a warning that marks it as incomplete, whatever the reason: an empty list of paths, an empty directory such as a submodule that was not checked out, or only excluded folders. Today each gives no files and no warning, so every icon would look unused. A source file is one that an extractor reads.
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
 
@@ -33,9 +34,10 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 
 - Each warning in the table has its kind, and a test for each checks it.
 - A `ScanWarning` cannot be made without a kind, so a later extractor has to choose one.
+- A link `logo.png` to a file outside the project leaves the scan complete; a link `menu.blade.php` to one does not.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
-- A scan of at least one path without warnings is complete; one with an empty list of paths is incomplete and has a warning.
-- With `pcre.backtrack_limit` set so low that the escapes of a string cannot be read, the scan is incomplete.
+- A scan that read at least one source file and has no warnings is complete; one with an empty list of paths, or with only an empty directory, is incomplete and has a warning.
+- With `pcre.backtrack_limit` set so low that the pattern fails, `"bi-\x78"` and `'bi-y'` each give an incomplete scan.
 - The usages found do not change.
 
 ## Tests
