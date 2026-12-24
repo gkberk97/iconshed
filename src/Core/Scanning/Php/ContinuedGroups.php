@@ -50,7 +50,7 @@ final class ContinuedGroups
         $isValue = $isLongArray || isset($this->matches[$index]) || $this->isBracketedValue($index);
         $end = $isValue ? $this->endOfElement($closing) : $closing;
         // A whole array cannot be continued, only an element of it.
-        $isGroup = $isValue && $this->tokens->is($end + 1, '.') && (! $isLongArray || $end !== $closing);
+        $isGroup = $isValue && $this->tokens->is($end + 1, '.') && ($end !== $closing || ! ($isLongArray || $this->tokens->is($index, '[')));
 
         if ($isGroup) {
             $this->groups[$index] = [$this->matches[$index] ?? ($isLongArray ? $index - 1 : $index), $end];

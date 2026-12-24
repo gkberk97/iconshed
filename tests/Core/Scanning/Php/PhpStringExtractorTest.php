@@ -136,6 +136,8 @@ final class PhpStringExtractorTest extends TestCase
             "\$a = \\svg('bi-a') . namespace\\svg('bi-a') . new static('bi-a') . array('bi-a') . empty('bi-a') . isset(\$c['bi-a']) . eval('bi-a') . exit('bi-a') . \"f{\$b}\"('bi-a') . <<<X\nf\nX('bi-a') . \$d;",
             [...array_fill(0, 9, '1 exact bi-a'), '3 exact bi-a'],
         ];
+        yield 'whole array before a concatenation' => ["\$a = ['bi-a'] . \$b; \$c = [['bi-c'], 'bi-d'] . \$b;", ['1 exact bi-a', '1 exact bi-c', '1 exact bi-d']];
+        yield 'whole array inside a continued element' => ["\$a = [['bi-a'] . \$b, 'bi-c'][\$d] . \$e;", ['1 exact bi-a', "1 dynamic [['bi-a'] . \$b, 'bi-c'][\$d] . \$e", '1 exact bi-c']];
         yield 'element of an array before a concatenation' => ["\$a = ['bi-a', 'bi-c'][\$b] . \$d;", ['1 exact bi-a', "1 dynamic ['bi-a', 'bi-c'][\$b] . \$d", '1 exact bi-c']];
         yield 'element of a nested array in brackets before a concatenation' => ["\$a = ([['bi-a']])[0][\$b] . \$d;", ['1 exact bi-a', "1 dynamic ([['bi-a']])[0][\$b] . \$d"]];
         yield 'element of an array in the long syntax' => ["\$a = array('bi-a')[\$b] . \$d; \$c = (array('bi-a')[\$b]) . \$d;", ['1 exact bi-a', "1 dynamic array('bi-a')[\$b] . \$d", '1 exact bi-a', "1 dynamic (array('bi-a')[\$b]) . \$d"]];
