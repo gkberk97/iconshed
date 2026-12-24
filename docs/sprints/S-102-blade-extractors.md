@@ -20,12 +20,7 @@ Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-
 - The scanner removes an exact usage with the same file, line and name as an earlier one, because an extractor cannot see the results of the others.
 - A file whose name ends in `.blade.php` in other letter case, such as `menu.Blade.php`, is read twice: as a Blade file, and as a PHP file by every extractor that reads `*.php` (`PhpString`, `BladeDirective` for `svg()`, and `FilamentEnum` of S-104). Laravel compiles it as Blade only when it finds it by the name of the view, as with `view('menu')` on macOS and Windows, where the case of file names does not count. Opened by its path, as with `View::file()`, it runs as plain PHP on every system. There `{{-- <?php echo svg($name); ?> --}}` is no comment and the call runs. As a PHP file its Blade comments therefore count, which is a usage too many where the file is only used as a view.
 - Dynamic forms are reported, not resolved: `:name="$icon"`, `name="{{ $icon }}"`, `@svg($icon)`.
-- **Two readings, both count.** Laravel takes out `@verbatim` blocks first, then `@php` blocks, then comments, with patterns that also start a block at an `@php` in a comment or in `info@php.net` when an `@endphp` follows, or at the one-line form `@php($x = 1)`. The extractors read a view in that order, and once more with comments first and with only an `@php` or `@verbatim` that stands alone as the start of a block. An icon that either reading finds is reported, once for each place. Where the two differ this gives usages too many at worst (Laravel's behaviour checked on 2026-12-24 with `BladeCompiler` of Laravel 13.48).
-- An unclosed `{{--`, `@php` or `@verbatim` starts no comment or block, so the icons after it count.
-- These give a warning that marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)), and the usages found are kept:
-  - a `{{--`, `@php` or `@verbatim` that is unclosed in both readings; the one-line form and an escaped `@@php` need no end;
-  - a syntax error in PHP code of the view, in `@php` blocks, `<?php ?>`, `{{ }}`, `{!! !!}`, directive arguments and bound attributes, since a stray quote can hide a name there as in a PHP file;
-  - a pattern that PCRE gives up on.
+- A view that may not have been read completely gives a warning that marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)), and the usages found are kept. Which views those are is an open question below, to be answered before the extractors are built.
 - Out of scope: rendering, the library component itself.
 
 ## Finding: icon names in other Blade strings
@@ -46,11 +41,7 @@ Dynamic icons in the same 30 projects that only `BladeString` reports: 147 bound
 - An exact usage is reported once, even when two extractors could match it. The same name at another place is another usage. This includes `svg('heroicon-o-home')` in a PHP file, which `BladeDirective` and `PhpString` both match. A dynamic usage such as `svg('heroicon-o-'.$name)` can be listed by two extractors; this does not change what `check` and `--prune` decide.
 - `menu.Blade.php` reports the icons of its Blade code.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
-- Each of these reports `heroicon-o-home`:
-  - `@php $open = '{{--'; @endphp <x-heroicon-o-home /> {{-- note --}}`, also with `@verbatim {{-- @endverbatim` in front;
-  - `@php($x = 1) <x-heroicon-o-home /> @php $y = 2; @endphp`, and the same with `{{-- see @php --}}`, `{{-- @phpstan-ignore x --}}` or `info@php.net` in place of the first part;
-  - an unclosed `{{--`, `@php` or `@verbatim` before `<x-heroicon-o-home />`.
-- A view with an unclosed `{{--`, `@php` or `@verbatim`, one with `@php $x = 'oops; $a->icon('heroicon-o-home'); @endphp`, and one on which a pattern fails at PCRE's limits each give a warning that marks the scan as incomplete. `@php($x = 1)`, `{{-- see @php --}}`, `{{-- @phpstan-ignore x --}}`, `info@php.net` and `@@php` give none.
+- A view on which a pattern fails at PCRE's limits gives a warning that marks the scan as incomplete.
 - A link `menu.blade.php` to a file outside the project marks the scan as incomplete, since an extractor now reads Blade files.
 
 ## Tests
@@ -66,3 +57,10 @@ S-101; the prefix list from S-103; the warning kinds of S-116.
 - The design uses `<x-icon name="lucide:house" />` in the extractor table but `<x-iconify>` as the working name of the library component. Proposal: recognise both, and take the component name from one constant.
 - Do the Blade extractors also read the heredocs of PHP files, such as `Blade::render(<<<'BLADE' ... BLADE)`? S-103 found 4 names in 2 of 60 projects that no extractor finds. Proposal: yes. To be settled before `--prune` is released.
 - Is an icon inside `@if (false)` or similar counted? Proposal: yes; the scan does not evaluate code.
+- **How are comments and blocks told apart, and when is a view read incompletely?** Found by the reviews of 2026-12-24, checked with `BladeCompiler` of Laravel 13.48; the answer needs a rule for all of these, with a measurement on the views of the 60 projects, and criteria for each:
+  - Laravel takes out `@verbatim` blocks first, then `@php` blocks, then comments. In `@php $open = '{{--'; @endphp <x-heroicon-o-home /> {{-- note --}}` the icon is drawn.
+  - Its pattern starts a block at any `@php` that is not `@@php` and has an `@endphp` after it, also at `@php($x = 1)`, in a comment or in `info@php.net`. An icon between that and a later `@endphp` must not be lost silently. An icon in a comment around a whole block, as in `{{-- @php echo svg('heroicon-o-home'); @endphp --}}`, must not count.
+  - What follows an unclosed `{{--`, `@php` or `@verbatim` is compiled, so its icons count.
+  - `<?php ?>` inside `@verbatim` still runs.
+  - A stray quote in PHP code of a view can hide a name, as in a PHP file. But Alpine attributes such as `:class="{ 'hidden': ! open }"`, CSS such as `@media (...)` and `@foreach ($a as $b)` are no broken PHP and must give no warning.
+  - Broken PHP code in a view needs the 8 KB limit and the memory check of S-103 before it is tokenized.
