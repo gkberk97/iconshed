@@ -26,7 +26,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 | File that is not valid UTF-8 but was scanned | scanner | incomplete, see the open questions |
 
 - For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage in three places, and this card adds the warning in each: a string whose escapes PCRE cannot read, a text whose `sprintf` conversions it cannot judge (`KnownPrefixes::startsName`), and a plain name such as `'bi-y'` when the pattern for a whole name fails (`KnownPrefixes::isName`).
-- A scan that finds no source file gives a warning that marks it as incomplete, whatever the reason: an empty list of paths, an empty directory such as a submodule that was not checked out, or only excluded folders. Today each gives no files and no warning, so every icon would look unused. A source file is one that an extractor reads.
+- An empty list of paths, and each configured path in which the scan finds no source file, gives a warning that marks the scan as incomplete, also when other paths have files: an empty directory such as a submodule that was not checked out, or one with only excluded folders. Today each gives no files and no warning, so the icons used there would look unused. A source file is one that an extractor reads.
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
 
@@ -34,9 +34,9 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 
 - Each warning in the table has its kind, and a test for each checks it.
 - A `ScanWarning` cannot be made without a kind, so a later extractor has to choose one.
-- A link `logo.png` to a file outside the project leaves the scan complete; a link `menu.blade.php` to one does not.
+- A link `logo.png` to a file outside the project leaves the scan complete; a link `Menu.php` to one does not.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
-- A scan that read at least one source file and has no warnings is complete; one with an empty list of paths, or with only an empty directory, is incomplete and has a warning.
+- A scan that read a source file in each configured path and has no warnings is complete. One with an empty list of paths is incomplete and has a warning, and so is one with a filled and an empty directory.
 - With `pcre.backtrack_limit` set so low that the pattern fails, `"bi-\x78"` and `'bi-y'` each give an incomplete scan.
 - The usages found do not change.
 
