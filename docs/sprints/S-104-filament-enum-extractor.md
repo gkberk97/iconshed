@@ -10,8 +10,8 @@
   - the fully qualified name, and the same name without the leading `\` in a file without a namespace, which is every Blade view;
   - a name relative to the namespace of the file, with or without `namespace\`;
   - each of these in a file with several namespaces.
-- What follows the `::` of the enum decides the result: a known case gives its icon names, `class` gives nothing, and everything else, such as `from(`, `tryFrom(`, `cases()` and `{$x}`, gives a dynamic usage. A name without a `(` that the enum data does not know, such as a case of a newer Filament, gives a warning too.
-- In a file with a syntax error an import can be cut short or swallowed by a string, so there every `::` that does not follow the enum and is not followed by `class` gives a dynamic usage, whatever stands before it: it can be an alias of the enum. That is usages too many, only in broken files, as with the arguments in S-103. When [S-112](S-112-text-scan-fallback.md) is built, the names its text scan gives for the same `::` are reported next to the dynamic usage, since the class can be another one.
+- What follows the `::` of the enum decides the result: a known case gives its icon names, `class` gives nothing, and everything else, such as `from(`, `tryFrom(`, `cases()` and `{$x}`, gives a dynamic usage. A name without a `(` that the enum data does not know, such as a case of a newer Filament, gives a warning too. That warning marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)): the code names a fixed icon that the scan cannot tell, and by the design a dynamic usage alone stops pruning only while the allowlist is empty.
+- In a file with a syntax error an import can be cut short or swallowed by a string, so there every `::` that does not follow the enum and is not followed by `class` gives a dynamic usage, whatever stands before it: it can be an alias of the enum. That is usages too many, only in broken files, as with the arguments in S-103.
 - `Heroicon::OutlinedStar` gives `heroicon-o-star`.
 - A solid case gives every size variant, because Filament picks one from the context.
 - Enum data is generated from the Filament source, so Filament is not a runtime dependency.
@@ -35,9 +35,9 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 - Every enum case maps to the name Filament itself produces.
 - Another class called `Heroicon` is not matched, in PHP and in Blade files.
 - Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition.
-- A file with a syntax error and `->icon(Heroicon::OutlinedHome); )` gives `heroicon-o-home` and the dynamic usage of the call. Once [S-111](S-111-broken-icon-arguments.md) or [S-112](S-112-text-scan-fallback.md) is built, each word `Heroicon` in a broken file gives another one, also in the criteria below.
+- A file with a syntax error and `->icon(Heroicon::OutlinedHome); )` gives `heroicon-o-home` and the dynamic usage of the call.
 - In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
-- An unknown case of the enum gives a dynamic usage and a warning with file and line, not a crash.
+- An unknown case of the enum gives a dynamic usage and a warning with file and line that marks the scan as incomplete, not a crash.
 - A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage; so do `H::from($x)` and `H::NoSuchCase` there, and `H::class` gives none.
 - `Heroicon::from($x)`, `Heroicon::tryFrom($x)`, `Heroicon::cases()` and `Heroicon::{$x}` are reported as dynamic, without a warning; `Heroicon::class` is not reported.
 
@@ -47,7 +47,7 @@ Unit tests per import form, including each `@use` form; a data test over all gen
 
 ## Dependencies
 
-S-101.
+S-101; the warning kinds of S-116.
 
 ## Decisions
 
