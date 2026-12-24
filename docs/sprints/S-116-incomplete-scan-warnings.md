@@ -8,7 +8,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 
 - `ScanWarning` gets a kind, an enum, that tells a warning that can hide a used icon from one that cannot. `ScanResult` says whether the scan is complete.
 - **In doubt, incomplete.** A warning counts as harmless only if it cannot hide a used icon. One warning that covers several cases, such as the finder's for an entry without access, a broken link or a pipe, takes the kind of the worst of them.
-- Every warning the code gives on 2026-12-24, with the proposed kind:
+- Every warning the code gives on 2026-12-24, with the proposed kind. The two warnings this card adds, below the table, are incomplete too:
 
 | Warning | Given by | Kind |
 | --- | --- | --- |
@@ -24,7 +24,8 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 | Path that is not a regular file when it is read | reader | incomplete, see the open questions |
 | File that is not valid UTF-8 but was scanned | scanner | incomplete, see the open questions |
 
-- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a dynamic usage in its place, as S-103 does, or a warning that marks the scan as incomplete.
+- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage for a string whose escapes PCRE cannot read, and for a text whose `sprintf` conversions it cannot judge, so this card adds the warning there.
+- An empty list of paths gives a warning that marks the scan as incomplete. Today it gives no files and no warning, so every icon would look unused.
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
 
@@ -33,7 +34,8 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 - Each warning in the table has its kind, and a test for each checks it.
 - A `ScanWarning` cannot be made without a kind, so a later extractor has to choose one.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
-- A scan without warnings is complete.
+- A scan of at least one path without warnings is complete; one with an empty list of paths is incomplete and has a warning.
+- With `pcre.backtrack_limit` set so low that the escapes of a string cannot be read, the scan is incomplete.
 - The usages found do not change.
 
 ## Tests
