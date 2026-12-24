@@ -54,7 +54,7 @@ S-101; the prefix list from S-103; the warning kinds of S-116.
 ## Open questions
 
 - The design uses `<x-icon name="lucide:house" />` in the extractor table but `<x-iconify>` as the working name of the library component. Proposal: recognise both, and take the component name from one constant.
-- Do the Blade extractors also read the heredocs of PHP files, such as `Blade::render(<<<'BLADE' ... BLADE)`? S-103 found 4 names in 2 of 60 projects that no extractor finds. Proposal: yes. To be settled before `--prune` is released.
+- Do the Blade extractors also read the heredocs of PHP files, such as `Blade::render(<<<'BLADE' ... BLADE)`? S-103 found 4 quoted names in 2 of 60 projects that no extractor finds. The same goes for ordinary strings, as in `Blade::render('<x-heroicon-o-home />')`; unquoted names were not counted. Proposal: yes. To be settled before `--prune` is released.
 - Is an icon inside `@if (false)` or similar counted? Proposal: yes; the scan does not evaluate code.
 - **How are comments and blocks told apart, and when is a view read incompletely?** Found by the reviews of 2026-12-24, checked with `BladeCompiler` of Laravel 13.48; the answer needs a rule for all of these, with a measurement on the views of the 60 projects, and criteria for each:
   - Laravel takes out `@verbatim` blocks first, then `@php` blocks, then comments. In `@php $open = '{{--'; @endphp <x-heroicon-o-home /> {{-- note --}}` the icon is drawn.
