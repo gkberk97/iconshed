@@ -195,6 +195,8 @@ final class PhpIconCallsTest extends TestCase
         yield 'imported case of the enum of Filament' => ['use Filament\Support\Icons\Heroicon; $a->icon(Heroicon::Home);', 'Heroicon::Home'];
         yield 'case of the enum of Filament with its full name' => ['$a->icon(\Filament\Support\Icons\Heroicon::Home);', '\Filament\Support\Icons\Heroicon::Home'];
         yield 'result of a ternary' => ["\$a->icon(\$b ? A::B : 'x');", "\$b ? A::B : 'x'"];
+        yield 'closure as a condition of a match' => ["\$a->icon(match (1) { 1, fn () => throw new A => \$b, default => 'x' });", "match (1) { 1, fn () => throw new A => \$b, default => 'x' }"];
+        yield 'yield with a key as a condition of a match' => ["\$a->icon(match (1) { yield 1 => throw new A => \$b, default => 'x' });", "match (1) { yield 1 => throw new A => \$b, default => 'x' }"];
         yield 'result of a match' => ["\$a->icon(match (\$b) { 1 => A::B, default => 'x' });", "match (\$b) { 1 => A::B, default => 'x' }"];
         yield 'name of a class' => ['$a->icon(A::class);', 'A::class'];
         yield 'static property' => ['$a->icon(A::$b);', 'A::$b'];

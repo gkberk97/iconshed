@@ -185,10 +185,11 @@ final class KnownResults
         }
 
         foreach ($this->tokens->splitAtCommas($subjectEnd + 2, $end - 1) as [$armStart, $armEnd]) {
-            $arrow = $this->tokens->find($armStart, $armEnd, T_DOUBLE_ARROW);
+            $arrow = $this->tokens->find($armStart, $armEnd, T_DOUBLE_ARROW, T_FN, T_YIELD);
 
-            // A part without an arrow is one of several conditions: "1, 2 => ...".
-            if ($arrow !== null && ! $this->has($arrow + 1, $armEnd, $results)) {
+            // A part without an arrow is one of several conditions: "1, 2 => ...". An "fn" or "yield" in a condition
+            // can have an arrow of its own, so the one of the arm is not known then.
+            if ($arrow !== null && (! $this->tokens->is($arrow, T_DOUBLE_ARROW) || ! $this->has($arrow + 1, $armEnd, $results))) {
                 return false;
             }
         }
