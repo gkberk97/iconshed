@@ -47,7 +47,7 @@ Unit tests per form, including the three known Unicon regressions, single and do
 
 ## Dependencies
 
-S-101; the prefix list from S-103.
+S-101; the prefix list from S-103; the warning kinds of S-116.
 
 ## Open questions
 
