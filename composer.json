@@ -1,9 +1,9 @@
 {
     "name": "gkberk97/iconshed",
-    "description": "Use any Iconify icon in Laravel, ship only the ones you use.",
+    "description": "Lists the icons a Laravel project uses, and finds unused icon packages and icon names that do not exist.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "icons", "svg", "iconify", "blade", "blade-icons", "filament"],
+    "keywords": ["laravel", "icons", "svg", "blade", "blade-icons", "filament"],
     "homepage": "https://github.com/gkberk97/iconshed",
     "authors": [
         {

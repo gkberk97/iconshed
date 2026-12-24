@@ -13,7 +13,7 @@ return (new Configuration)
     ->ignoreErrorsOnPackage('orchestra/testbench-core', [ErrorType::SHADOW_DEPENDENCY])
     // PHPStan brings its own copy, which its rules must use.
     ->ignoreErrorsOnPackage('nikic/php-parser', [ErrorType::SHADOW_DEPENDENCY])
-    // Registering the icon sets is work for the commands phase. Remove this line then.
+    // The commands will read the icon sets from it (S-121). Remove this line then.
     ->ignoreErrorsOnPackage('blade-ui-kit/blade-icons', [ErrorType::UNUSED_DEPENDENCY])
     // Optional: the test that uses it is skipped where it is missing, as on Windows.
     ->ignoreErrorsOnExtension('ext-posix', [ErrorType::SHADOW_DEPENDENCY]);

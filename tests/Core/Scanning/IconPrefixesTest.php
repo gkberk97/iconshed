@@ -8,7 +8,7 @@ use Iconshed\Core\Scanning\KnownPrefixes;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The prefix data that the PHP package shares with the Rust crate.
+ * The prefix data in spec/icon-prefixes.json.
  */
 final class IconPrefixesTest extends TestCase
 {
