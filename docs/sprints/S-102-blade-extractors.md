@@ -20,8 +20,12 @@ Assigned by the owner on 2026-12-21, before the extractor work. Some tests of S-
 - The scanner removes an exact usage with the same file, line and name as an earlier one, because an extractor cannot see the results of the others.
 - A file whose name ends in `.blade.php` in other letter case, such as `menu.Blade.php`, is read twice: as a Blade file, and as a PHP file by every extractor that reads `*.php` (`PhpString`, `BladeDirective` for `svg()`, and `FilamentEnum` of S-104). Laravel compiles it as Blade only when it finds it by the name of the view, as with `view('menu')` on macOS and Windows, where the case of file names does not count. Opened by its path, as with `View::file()`, it runs as plain PHP on every system. There `{{-- <?php echo svg($name); ?> --}}` is no comment and the call runs. As a PHP file its Blade comments therefore count, which is a usage too many where the file is only used as a view.
 - Dynamic forms are reported, not resolved: `:name="$icon"`, `name="{{ $icon }}"`, `@svg($icon)`.
-- A Blade file that may not have been read completely gives a warning that marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)), and keeps the usages found: at least an unclosed `{{--`, `@php` or `@verbatim` block, and a pattern that PCRE gives up on. An unclosed part starts no comment or block: Laravel compiles what follows it, except that a later `}}` makes the text from an unclosed `{{--` up to it one broken echo (checked on 2026-12-24 with `BladeCompiler` of Laravel 13.48). So the icons after it count. The one-line form `@php($x = 1)` needs no `@endphp` and gives no warning. Nor does an `@php` or `@verbatim` that Laravel does not read as the start of a block: one in a closed comment, an escaped `@@php`, or a part of a longer word or an address, such as `@phpstan-ignore` or `info@php.net`. If a block with `@endphp` follows it, Laravel takes everything from the first `@php` to that `@endphp` as one block and compiles the view to broken PHP. There the extractors take the one-line form as closed by its bracket, so the icons in between count.
-- Comments and blocks are recognised in Laravel's order: `@verbatim` first, then `@php`, then comments. A `{{--` inside a closed `@php` or `@verbatim` block therefore starts no comment, and the icons after the block count.
+- **Two readings, both count.** Laravel takes out `@verbatim` blocks first, then `@php` blocks, then comments, with patterns that also start a block at an `@php` in a comment or in `info@php.net` when an `@endphp` follows, or at the one-line form `@php($x = 1)`. The extractors read a view in that order, and once more with comments first and with only an `@php` or `@verbatim` that stands alone as the start of a block. An icon that either reading finds is reported, once for each place. Where the two differ this gives usages too many at worst (Laravel's behaviour checked on 2026-12-24 with `BladeCompiler` of Laravel 13.48).
+- An unclosed `{{--`, `@php` or `@verbatim` starts no comment or block, so the icons after it count.
+- These give a warning that marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)), and the usages found are kept:
+  - a `{{--`, `@php` or `@verbatim` that is unclosed in both readings; the one-line form and an escaped `@@php` need no end;
+  - a syntax error in PHP code of the view, in `@php` blocks, `<?php ?>`, `{{ }}`, `{!! !!}`, directive arguments and bound attributes, since a stray quote can hide a name there as in a PHP file;
+  - a pattern that PCRE gives up on.
 - Out of scope: rendering, the library component itself.
 
 ## Finding: icon names in other Blade strings
@@ -42,9 +46,11 @@ Dynamic icons in the same 30 projects that only `BladeString` reports: 147 bound
 - An exact usage is reported once, even when two extractors could match it. The same name at another place is another usage. This includes `svg('heroicon-o-home')` in a PHP file, which `BladeDirective` and `PhpString` both match. A dynamic usage such as `svg('heroicon-o-'.$name)` can be listed by two extractors; this does not change what `check` and `--prune` decide.
 - `menu.Blade.php` reports the icons of its Blade code.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
-- `@php $open = '{{--'; @endphp <x-heroicon-o-home /> {{-- note --}}` reports `heroicon-o-home`, and so does the same with `@verbatim {{-- @endverbatim` in front.
-- `@php($x = 1) <x-heroicon-o-home /> @php $y = 2; @endphp` reports `heroicon-o-home`.
-- A view with an unclosed `{{--` before `<x-heroicon-o-home />`, one with an unclosed `@php` or `@verbatim` block, and one on which a pattern fails at PCRE's limits each give a warning that marks the scan as incomplete. The unclosed ones also report the icons after the unclosed part, such as `heroicon-o-home`. `@php($x = 1)`, `{{-- see @php --}}`, `{{-- @phpstan-ignore x --}}`, `info@php.net` and `@@php` give no warning.
+- Each of these reports `heroicon-o-home`:
+  - `@php $open = '{{--'; @endphp <x-heroicon-o-home /> {{-- note --}}`, also with `@verbatim {{-- @endverbatim` in front;
+  - `@php($x = 1) <x-heroicon-o-home /> @php $y = 2; @endphp`, and the same with `{{-- see @php --}}`, `{{-- @phpstan-ignore x --}}` or `info@php.net` in place of the first part;
+  - an unclosed `{{--`, `@php` or `@verbatim` before `<x-heroicon-o-home />`.
+- A view with an unclosed `{{--`, `@php` or `@verbatim`, one with `@php $x = 'oops; $a->icon('heroicon-o-home'); @endphp`, and one on which a pattern fails at PCRE's limits each give a warning that marks the scan as incomplete. `@php($x = 1)`, `{{-- see @php --}}`, `{{-- @phpstan-ignore x --}}`, `info@php.net` and `@@php` give none.
 - A link `menu.blade.php` to a file outside the project marks the scan as incomplete, since an extractor now reads Blade files.
 
 ## Tests

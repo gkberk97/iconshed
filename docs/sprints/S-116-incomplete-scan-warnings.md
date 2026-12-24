@@ -37,7 +37,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 - A link `logo.png` to a file outside the project leaves the scan complete; a link `Menu.php` to one does not.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
 - A scan that read a source file in each configured path and has no warnings is complete. One with an empty list of paths is incomplete and has a warning, and so is one with a filled and an empty directory.
-- With `pcre.backtrack_limit` set so low that the pattern fails, `PhpString` itself gives the warning for `"bi-\x78"`, for `'bi-y'`, for `->icon('bi-y' === $b ? 'x' : 'y')` and for `$a->getIcon($b)`. The test calls the extractor directly, because the encoding check of the scanner fails at the same limit and would hide a missing warning.
+- With `pcre.backtrack_limit` set so low that the pattern in question fails (0 fails them all; at 1 the one for getters still works with JIT), `PhpString` itself gives the warning for `"bi-\x78"`, for `'bi-y'`, for `->icon('bi-y' === $b ? 'x' : 'y')` and for `$a->getIcon($b)`. The test calls the extractor directly, because the encoding check of the scanner fails at the same limit and would hide a missing warning.
 - The usages found do not change.
 
 ## Tests
