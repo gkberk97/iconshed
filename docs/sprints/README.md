@@ -43,7 +43,7 @@ Questions for the commands phase, found while reviewing S-101 and planning S-103
 
 Question for S-102, found while measuring S-103:
 
-- **Blade code in PHP strings.** A heredoc such as `Blade::render(<<<'BLADE' ... icon="tabler-plus" ... BLADE)` contains icons that no extractor finds: 4 names in 2 of 60 projects. The design allows no missed icon. Proposal: `BladeString` and `BladeComponent` also read the heredocs of PHP files.
+- **Blade code in PHP strings.** A heredoc such as `Blade::render(<<<'BLADE' ... icon="tabler-plus" ... BLADE)` contains icons that no extractor finds: 4 quoted names in 2 of 60 projects; unquoted ones were not counted. An ordinary string such as `Blade::render('<x-heroicon-o-home />')` has the same gap. The design allows no missed icon. Proposal: `BladeString` and `BladeComponent` also read the strings of PHP files, heredocs included.
 
 Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-list-fallback.md):
 
