@@ -24,6 +24,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 | Path that is not a regular file when it is read | reader | incomplete, see the open questions |
 | File that is not valid UTF-8 but was scanned | scanner | incomplete, see the open questions |
 
+- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a dynamic usage in its place, as S-103 does, or a warning that marks the scan as incomplete.
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
 
@@ -47,4 +48,5 @@ S-103.
 
 - Is the proposed kind right for the last five rows of the table? They are certain to block a project that has such a path or link on purpose, until its config or the link is changed. Proposal: yes, since each can hide a used icon.
 - How does a project accept a file that can never be scanned completely, such as a code template with `class {{ name }}` or a PHP file with `<?mso-application x?>`? Without a way out, `--prune` refuses there for good, although the warnings say to check the icons by hand. Proposal: a config key that lists such files; their warnings no longer block, and the icons they use go into `keep`. The commands phase builds it, and the ADR names it.
+- Does one name in `keep` still lift the block of all dynamic usages? By the design `--prune` refuses on them only while the allowlist is empty, so adding the icons of one accepted file to `keep` would also let every other dynamic usage pass, and icons reached only through these could be deleted. Proposal: `keep` protects names and lifts no block; each dynamic usage is accepted on its own, by an annotation next to it. This changes `docs/design.md` and needs the owner's approval.
 - What do `check` and `sync` do after an incomplete scan? An icon used only in such a file is not found: `check` would pass although its SVG is missing, or call its SVG unused. The exit codes 0-3 of the design have no case for this. Proposal: `check` does not pass and reports no icon as unused; `sync` downloads what it found and shows the warnings.

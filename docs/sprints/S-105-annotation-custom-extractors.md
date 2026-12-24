@@ -13,6 +13,7 @@
 
 - One annotation can list several icons, separated by whitespace; each gets its own result.
 - An invalid name in an annotation is a warning with file and line. It marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)): the developer declared an icon that the scan cannot see, and its name is lost.
+- A pattern that PCRE gives up on while it reads a file gives a warning with the file that marks the scan as incomplete.
 - An invalid custom pattern fails with a message naming the config key, before the scan starts.
 - A custom call with a variable argument is reported as dynamic.
 
