@@ -12,4 +12,5 @@
 - **Independent review, every session.** Before the closing report, have a fresh subagent on Fable (`model: "fable"`) review the session's work. After hard or complex work, do it right away instead of waiting for the end of the session.
   - Give the reviewer the diff, the card and the relevant rules. Do not give it your conclusions or your own list of suspected problems.
   - Check every finding against the code. Fix the valid ones, with a test where behaviour changes, then rerun all checks. Report rejected findings with the reason.
+  - Before each `@coderabbitai review`, run both a Fable review and `/code-review` on the work since the last CodeRabbit review. Fix what they find and repeat both after the fixes. Ask CodeRabbit only when nothing is left to fix, since it reviews about once an hour.
 - End each working session with a short report in Turkish: what changed, test results, decisions made, open questions.

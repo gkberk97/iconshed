@@ -8,6 +8,12 @@ use InvalidArgumentException;
 
 final class SourceFile
 {
+    /**
+     * Larger files are not scanned: running out of memory cannot be caught and would stop the whole run.
+     * For the densest file of this size PHP reserved 111 MB, see S-103.
+     */
+    public const MAX_BYTES = 512 * 1024;
+
     /** @var list<int>|null Byte offset of each line start, computed on first use. */
     private ?array $lineStarts = null;
 

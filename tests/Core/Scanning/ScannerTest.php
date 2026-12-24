@@ -14,6 +14,7 @@ use Iconshed\Core\Scanning\SourceFinder;
 use Iconshed\Core\Scanning\SourceReader;
 use Iconshed\Tests\Support\MarkerExtractor;
 use Iconshed\Tests\Support\TemporaryProject;
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\TestCase;
 
 final class ScannerTest extends TestCase
@@ -92,6 +93,46 @@ final class ScannerTest extends TestCase
     public function test_reader_returns_a_warning_when_the_file_cannot_be_read(): void
     {
         $this->assertInstanceOf(ScanWarning::class, (new FilesystemSourceReader)->read($this->project->root, 'gone.php'));
+    }
+
+    public function test_reader_skips_a_file_too_large_to_scan_with_a_warning(): void
+    {
+        $this->project->write('app/a.php', str_repeat('x', SourceFile::MAX_BYTES));
+        $this->project->write('app/b.php', str_repeat('x', SourceFile::MAX_BYTES + 1));
+        $reader = new FilesystemSourceReader;
+
+        $this->assertInstanceOf(SourceFile::class, $reader->read($this->project->root, 'app/a.php'));
+        $this->assertEquals(
+            new ScanWarning('app/b.php', 'The file is larger than 512 KB and was not scanned. Split it, or check its icons by hand.'),
+            $reader->read($this->project->root, 'app/b.php'),
+        );
+    }
+
+    #[RequiresFunction('posix_mkfifo')]
+    public function test_reader_skips_a_named_pipe_without_waiting(): void
+    {
+        // A pipe can take the place of a file after discovery; reading it would wait for a writer forever.
+        $this->project->write('app/a.php');
+        unlink($this->project->root.'/app/a.php');
+        $this->assertTrue(posix_mkfifo($this->project->root.'/app/a.php', 0o600));
+
+        $this->assertEquals($this->createNotRegularWarning('app/a.php'), (new FilesystemSourceReader)->read($this->project->root, 'app/a.php'));
+    }
+
+    public function test_reader_skips_a_directory_in_the_place_of_a_file(): void
+    {
+        $this->project->write('app/a.php/b.php');
+
+        $result = (new FilesystemSourceReader)->read($this->project->root, 'app/a.php');
+
+        // Windows cannot open a directory, so it reports a file that could not be read.
+        $this->assertInstanceOf(ScanWarning::class, $result);
+        $this->assertSame('app/a.php', $result->file);
+    }
+
+    private function createNotRegularWarning(string $path): ScanWarning
+    {
+        return new ScanWarning($path, 'The file is not a regular file, such as a pipe, a device or a directory, and was skipped. Replace it with a PHP file, or leave its folder out of the scanned paths.');
     }
 
     public function test_collects_warnings_from_paths_and_extractors(): void

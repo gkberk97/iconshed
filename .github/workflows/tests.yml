@@ -52,6 +52,10 @@ jobs:
           '{"laravel/framework": {"constraint": "^11.0", "on-audit": false, "reason": "End of life, see ADR-0003"}}'
       - run: composer require "illuminate/support:${{ matrix.laravel }}.*" --no-update --no-interaction
       - run: composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
+      # In a Turkish locale "I" is not the capital of "i"; a test checks that the scan does not depend on it.
+      # The grep fails the job if the locale is missing, so that the test cannot be skipped unnoticed.
+      - if: runner.os == 'Linux'
+        run: sudo locale-gen tr_TR.UTF-8 && locale -a | grep -qix 'tr_TR\.utf8'
       # The "tooling" group tests our checks, not the package. The quality job runs it.
       - run: composer test -- --exclude-group tooling
 
