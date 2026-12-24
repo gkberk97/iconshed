@@ -1,6 +1,8 @@
 # iconshed: tasarım belgesi
 
 > claude.ai'deki tasarım belgesinin 18 Aralık 2026 dışa aktarımı. Görseller metin olarak eklendi.
+>
+> **24 Aralık 2026:** İlk sürüm yalnızca `icons:list` ve `icons:check` komutlarını içerir. Kapsam, taranacak yerler, çıkış kodları ve Laravel Rust için geçerli kararlar [ADR-0007](adr/0007-first-release-scope.md)’dedir. Aşağıdaki bölümler ve yol haritası henüz buna göre güncellenmedi. İncelemelerde bulunan açık konular ve öneriler: [bilinen bulgular](known-findings.md).
 
 18 Aralık 2026 · Gökberk
 
