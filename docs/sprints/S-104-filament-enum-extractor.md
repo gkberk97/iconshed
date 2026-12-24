@@ -35,7 +35,7 @@ Proposal: a solid case expands to the `c`, `m` and `s` names. Outlined cases alw
 - Every enum case maps to the name Filament itself produces.
 - Another class called `Heroicon` is not matched, in PHP and in Blade files.
 - Each form of the scope gives the icon names both in `['icon' => ...]` and in `->icon(...)`, there without a dynamic usage in addition.
-- A file with a syntax error and `->icon(Heroicon::OutlinedHome); )` gives `heroicon-o-home` and a dynamic usage.
+- A file with a syntax error and `->icon(Heroicon::OutlinedHome); )` gives `heroicon-o-home` and the dynamic usage of the call. Once [S-111](S-111-broken-icon-arguments.md) is built, the word `Heroicon` gives another one.
 - In a Blade file, each form that a view can hold gives the icon names in `:icon="..."`, those through `@use` of the enum and of a namespace above it included.
 - An unknown case of the enum gives a dynamic usage and a warning with file and line, not a crash.
 - A file with `use Filament\Support\Icons\Heroicon as H` cut short by a syntax error and `['icon' => H::OutlinedHome]` gives a dynamic usage; so do `H::from($x)` and `H::NoSuchCase` there, and `H::class` gives none.
