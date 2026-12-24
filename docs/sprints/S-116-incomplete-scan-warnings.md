@@ -25,7 +25,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 | Path that is not a regular file when it is read | reader | incomplete, see the open questions |
 | File that is not valid UTF-8 but was scanned | scanner | harmless: the extractors may not rely on valid UTF-8 (S-101), so no icon is missed |
 
-- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. S-103 gives only the dynamic usage in three places, and this card adds the warning in each: a string whose escapes PCRE cannot read, a text whose `sprintf` conversions it cannot judge (`KnownPrefixes::startsName`), and a plain name such as `'bi-y'` when the pattern for a whole name fails (`KnownPrefixes::isName`). `SourceFile::hasValidEncoding` uses a pattern too: a failure there is reported as such, not as invalid UTF-8.
+- For every extractor, those of later cards too: a pattern that PCRE gives up on must not lose usages silently. It gives a warning that marks the scan as incomplete, also where it gives a dynamic usage in its place: by the design a dynamic usage stops pruning only while the allowlist is empty. The warning is given where the pattern fails, for every pattern in `src/Core/Scanning/`, and not where a usage is made: today a failure mostly gives a dynamic usage without a warning, as for `"bi-\x78"` or `'bi-y'`, but it can also give nothing, as for `'bi-y'` in `->icon('bi-y' === $b ? 'x' : 'y')`. A failure of the encoding check is reported as incomplete too, not as invalid UTF-8.
 - An empty list of paths, and each configured path in which the scan finds no source file, gives a warning that marks the scan as incomplete, also when other paths have files: an empty directory such as a submodule that was not checked out, or one with only excluded folders. Today each gives no files and no warning, so the icons used there would look unused. A source file is one that an extractor reads.
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
@@ -37,7 +37,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 - A link `logo.png` to a file outside the project leaves the scan complete; a link `Menu.php` to one does not.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
 - A scan that read a source file in each configured path and has no warnings is complete. One with an empty list of paths is incomplete and has a warning, and so is one with a filled and an empty directory.
-- With `pcre.backtrack_limit` set so low that the pattern fails, `PhpString` itself gives the warning for `"bi-\x78"` and for `'bi-y'`. The test calls the extractor directly, because the encoding check of the scanner fails at the same limit and would hide a missing warning.
+- With `pcre.backtrack_limit` set so low that the pattern fails, `PhpString` itself gives the warning for `"bi-\x78"`, for `'bi-y'`, for `->icon('bi-y' === $b ? 'x' : 'y')` and for `$a->getIcon($b)`. The test calls the extractor directly, because the encoding check of the scanner fails at the same limit and would hide a missing warning.
 - The usages found do not change.
 
 ## Tests
