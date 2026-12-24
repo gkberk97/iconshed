@@ -12,7 +12,7 @@
 ## Acceptance criteria
 
 - One annotation can list several icons, separated by whitespace; each gets its own result.
-- An invalid name in an annotation is a warning with file and line.
+- An invalid name in an annotation is a warning with file and line. It marks the scan as incomplete ([S-116](S-116-incomplete-scan-warnings.md)): the developer declared an icon that the scan cannot see, and its name is lost.
 - An invalid custom pattern fails with a message naming the config key, before the scan starts.
 - A custom call with a variable argument is reported as dynamic.
 
@@ -22,7 +22,7 @@ Unit tests: one and several icons, multi-line Blade comment, `#` and `/* */` com
 
 ## Dependencies
 
-S-101.
+S-101; the warning kinds of S-116.
 
 ## Open questions
 

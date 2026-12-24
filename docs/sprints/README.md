@@ -7,8 +7,8 @@
 | [S-101](S-101-extractor-contract.md) | Extractor contract, result object and file discovery | - | done, PR #1 |
 | [S-102](S-102-blade-extractors.md) | `BladeComponent`, `BladeDirective` and `BladeString` extractors | S-101, S-103 (prefix list), S-116 | proposed |
 | [S-103](S-103-php-string-extractor.md) | Known prefixes and `PhpString` extractor | S-101 | done, PR #10 |
-| [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101 | proposed |
-| [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101 | proposed |
+| [S-104](S-104-filament-enum-extractor.md) | `FilamentEnum` extractor | S-101, S-116 | proposed |
+| [S-105](S-105-annotation-custom-extractors.md) | `Annotation` and `Custom` extractors | S-101, S-116 | proposed |
 | [S-106](S-106-lock-file.md) | Lock file reading, writing and validation | - | proposed |
 | [S-107](S-107-corpus-tests.md) | Corpus test setup | S-101 to pin results; selection can start earlier | proposed |
 | [S-108](S-108-lowest-versions-ci.md) | Test the real lowest Laravel 12 and 13 versions | - | proposed |
@@ -35,7 +35,7 @@ Laravel 11 support was added outside the cards (PR #2, [ADR-0003](../adr/0003-su
 
 Questions for the commands phase, found while reviewing S-101 and planning S-103:
 
-- **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon, and so can a file skipped because it is too large or could need more memory than is left, a PHP file with short open tags that the scan did not read as code, and any file with a syntax error, where a stray quote or comment can hide a call from the tokenizer. The design has no rule for this. Decided by the owner on 2026-12-24: `--prune` refuses while a file could not be scanned completely; no second scan tries to read such a file ([S-112](S-112-text-scan-fallback.md)). [S-116](S-116-incomplete-scan-warnings.md) marks these warnings and holds what is still open, such as skipped links, missing paths and what `check` does.
+- **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon, and so can a file skipped because it is too large or could need more memory than is left, a PHP file with short open tags that the scan did not read as code, and any file with a syntax error, where a stray quote or comment can hide a call from the tokenizer. The design has no rule for this. Decided by the owner on 2026-12-24: `--prune` refuses while a file could not be scanned completely; no second scan tries to read such a file ([S-112](S-112-text-scan-fallback.md)). [S-116](S-116-incomplete-scan-warnings.md) marks these warnings and holds what is still open: some kinds, how a project accepts such a file, and what `check` and `sync` do.
 - **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
 - **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read each set's own config, such as `blade-heroicons.prefix`? Fixed data from `spec/` is not enough, because a project can change the prefix.
 - **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.

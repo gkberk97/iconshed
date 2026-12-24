@@ -7,20 +7,33 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 ## Scope
 
 - `ScanWarning` gets a kind, an enum, that tells a warning that can hide a used icon from one that cannot. `ScanResult` says whether the scan is complete.
-- Every existing warning gets its kind. These mean an incomplete scan:
-  - a file or directory that could not be read, or that changed during the scan;
-  - a file above 512 KB, or one skipped for memory;
-  - a file with a syntax error, also one up to 8 KB that was scanned: a stray quote or comment can hide a call from the tokenizer;
-  - a file with short open tags that the scan did not read as code.
+- **In doubt, incomplete.** A warning counts as harmless only if it cannot hide a used icon. One warning that covers several cases, such as the finder's for an entry without access, a broken link or a pipe, takes the kind of the worst of them.
+- Every warning the code gives on 2026-12-24, with the proposed kind:
+
+| Warning | Given by | Kind |
+| --- | --- | --- |
+| File or directory could not be read, or the file changed during the scan | finder, reader | incomplete |
+| Entry that is not a readable file or directory (no access, broken link, pipe) | finder | incomplete |
+| File above 512 KB | reader, `PhpString` | incomplete |
+| File skipped for memory | `PhpString` | incomplete |
+| Syntax error, also in a file up to 8 KB that was scanned: a stray quote or comment can hide a call from the tokenizer | `PhpString` | incomplete |
+| Short open tags the scan did not read as code | `PhpString` | incomplete |
+| Configured path that is empty, absolute or outside the project, in an excluded directory, or missing | finder | incomplete, see the open questions |
+| Linked directory, inside the project or not | finder | incomplete, see the open questions |
+| Linked file that leads outside the project | finder, reader | incomplete, see the open questions |
+| Path that is not a regular file when it is read | reader | incomplete, see the open questions |
+| File that is not valid UTF-8 but was scanned | scanner | incomplete, see the open questions |
+
 - An ADR records the rule for the commands, since `docs/design.md` has none.
 - Out of scope: the commands themselves.
 
 ## Acceptance criteria
 
-- Each warning of the finder, the reader, the scanner and `PhpString` has a kind, and a test for each checks it.
+- Each warning in the table has its kind, and a test for each checks it.
+- A `ScanWarning` cannot be made without a kind, so a later extractor has to choose one.
 - A broken file with `$x = 'oops; $a->icon('heroicon-o-home');` gives an incomplete scan.
 - A scan without warnings is complete.
-- Which usages are found, and the text of the warnings, do not change.
+- The usages found do not change.
 
 ## Tests
 
@@ -32,5 +45,6 @@ S-103.
 
 ## Open questions
 
-- Do these mean an incomplete scan too: a skipped link to outside the project, a configured path that is missing, a file that is not a regular file, and a file that is not valid UTF-8 but was scanned?
+- Is the proposed kind right for the last five rows of the table? They are certain to block a project that has such a path or link on purpose, until its config or the link is changed. Proposal: yes, since each can hide a used icon.
+- How does a project accept a file that can never be scanned completely, such as a code template with `class {{ name }}` or a PHP file with `<?mso-application x?>`? Without a way out, `--prune` refuses there for good, although the warnings say to check the icons by hand. Proposal: a config key that lists such files; their warnings no longer block, and the icons they use go into `keep`. The commands phase builds it, and the ADR names it.
 - What do `check` and `sync` do after an incomplete scan? An icon used only in such a file is not found: `check` would pass although its SVG is missing, or call its SVG unused. The exit codes 0-3 of the design have no case for this. Proposal: `check` does not pass and reports no icon as unused; `sync` downloads what it found and shows the warnings.
