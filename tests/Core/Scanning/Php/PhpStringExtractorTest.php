@@ -279,6 +279,8 @@ final class PhpStringExtractorTest extends TestCase
                 "<?\n\$a = 'bi-a';",
                 "<?php \$a = '<? bi-b'; // <?\n?>\n<?= 'bi-a' ?>",
                 "<p>\n<?xml_parser_create(); \$a = 'bi-a';",
+                "<?xml\n('bi-a');",
+                "<?xml-stylesheet('bi-a');",
                 "<?php \$a = 'bi-a';\n__halt_compiler();\n<? data",
             ];
 
@@ -301,7 +303,7 @@ final class PhpStringExtractorTest extends TestCase
         unlink($script);
 
         // With the setting on, "<?xml" is a syntax error, which has a warning of its own.
-        $this->assertSame([['1', 'bi-a|3', '|1', 'bi-a|', '|2', 'bi-a|', '0'], ['0', 'bi-a,bi-b|', 'bi-a|', 'bi-a|', 'bi-a|', 'bi-a|', '1']], $outcomes);
+        $this->assertSame([['1', 'bi-a|3', '|1', 'bi-a|', '|2', '|1', '|1', 'bi-a|', '0'], ['0', 'bi-a,bi-b|', 'bi-a|', 'bi-a|', 'bi-a|', 'bi-a|', 'bi-a|', 'bi-a|', '1']], $outcomes);
     }
 
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void
