@@ -259,6 +259,42 @@ final class PhpStringExtractorTest extends TestCase
         $this->assertSame(['12M skipped', '14M skipped', '24M scanned', '20M skipped', '24M skipped', '28M skipped', '48M scanned', '72M skipped', '24M skipped', '36M scanned', '16M skipped'], $outcomes);
     }
 
+    public function test_warns_about_short_open_tags_that_this_process_does_not_read(): void
+    {
+        // The setting cannot change while PHP runs. A file, since "php -r" gets its quotes changed on Windows.
+        $script = (string) tempnam(sys_get_temp_dir(), 'iconshed');
+        file_put_contents($script, <<<'PHP'
+            <?php
+            require $argv[1];
+            $extractor = new Iconshed\Core\Scanning\Php\PhpStringExtractor(new Iconshed\Core\Scanning\KnownPrefixes(['bi']));
+            $codes = [
+                "<?php \$a = 'bi-a'; ?>\n<p>\n<? \$b = 'bi-b'; ?>",
+                "<?\n\$a = 'bi-a';",
+                "<?php \$a = '<? bi-b'; // <?\n?>\n<?= 'bi-a' ?>",
+            ];
+
+            foreach ($codes as $code) {
+                $result = $extractor->extract(new Iconshed\Core\Scanning\SourceFile('a.php', $code));
+                echo implode(',', array_column($result->usages, 'name')), '|', implode(',', array_column($result->warnings, 'line')), "\n";
+            }
+
+            $xml = $extractor->extract(new Iconshed\Core\Scanning\SourceFile('a.php', "<?xml version=\"1.0\"?>\n<?php \$a = 'bi-a';"));
+            echo count($xml->warnings);
+            PHP);
+        $outcomes = [];
+
+        foreach ([0, 1] as $setting) {
+            $output = [];
+            exec(sprintf('%s -d short_open_tag=%d %s %s 2>&1', escapeshellarg(PHP_BINARY), $setting, escapeshellarg($script), escapeshellarg(dirname(__DIR__, 4).'/vendor/autoload.php')), $output);
+            $outcomes[] = $output;
+        }
+
+        unlink($script);
+
+        // With the setting on, "<?xml" is a syntax error, which has a warning of its own.
+        $this->assertSame([['bi-a|3', '|1', 'bi-a|', '0'], ['bi-a,bi-b|', 'bi-a|', 'bi-a|', '1']], $outcomes);
+    }
+
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void
     {
         $result = $this->extractor()->extract(new SourceFile('app/a.php', "<?php\n\$a = ['bi-a', );\n\$b = 'bi-b'; // 'bi-c'"));

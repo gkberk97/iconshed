@@ -63,11 +63,7 @@ final readonly class PhpStringExtractor implements Extractor
 
         $error = $this->findSyntaxError($file->contents);
 
-        if ($error === null) {
-            return new ExtractionResult($this->findUsages($file, false), []);
-        }
-
-        if (strlen($file->contents) > self::MAX_BROKEN_BYTES) {
+        if ($error !== null && strlen($file->contents) > self::MAX_BROKEN_BYTES) {
             return new ExtractionResult([], [new ScanWarning(
                 $file->path,
                 sprintf('The file has a syntax error and is larger than %d KB, so it was not scanned for icons in PHP strings. Fix the error, or check its icons by hand. %s', intdiv(self::MAX_BROKEN_BYTES, 1024), $error->getMessage()),
@@ -75,11 +71,39 @@ final readonly class PhpStringExtractor implements Extractor
             )]);
         }
 
-        return new ExtractionResult($this->findUsages($file, true), [new ScanWarning(
-            $file->path,
-            "The file has a syntax error; it was scanned, but check its icons. {$error->getMessage()}",
-            $error->getLine(),
-        )]);
+        $tokens = $this->tokenize($file->contents);
+        $warnings = $this->findShortOpenTag($file, $tokens);
+
+        if ($error !== null) {
+            $warnings[] = new ScanWarning(
+                $file->path,
+                "The file has a syntax error; it was scanned, but check its icons. {$error->getMessage()}",
+                $error->getLine(),
+            );
+        }
+
+        return new ExtractionResult($this->findUsages($file, $tokens, $error !== null), $warnings);
+    }
+
+    /**
+     * PHP reads "<?" as code only with "short_open_tag" on, which can differ between the web server and this process.
+     * "<?xml" is left out: a file with it works only where the setting is off.
+     *
+     * @return list<ScanWarning> At most one, for the first tag.
+     */
+    private function findShortOpenTag(SourceFile $file, PhpTokens $tokens): array
+    {
+        foreach ($tokens->all as $token) {
+            if ($token->is(T_INLINE_HTML) && preg_match('/<\?(?!xml)/i', $token->text, $matches, PREG_OFFSET_CAPTURE) === 1) {
+                return [new ScanWarning(
+                    $file->path,
+                    'The code after "<?" was not scanned for icons, because "short_open_tag" is off here. Write "<?php", or check its icons by hand.',
+                    $file->lineAt($token->pos + $matches[0][1]),
+                )];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -117,9 +141,8 @@ final readonly class PhpStringExtractor implements Extractor
     /**
      * @return list<IconUsage>
      */
-    private function findUsages(SourceFile $file, bool $isBroken): array
+    private function findUsages(SourceFile $file, PhpTokens $tokens, bool $isBroken): array
     {
-        $tokens = $this->tokenize($file->contents);
         $texts = new StringTexts($tokens);
         $calls = new IconCalls($tokens, $texts, $isBroken);
         $usages = [];
