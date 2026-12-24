@@ -1,7 +1,9 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # Why and how: docs/adr/0006-protected-main-branch.md
 language: en-US
+tone_instructions: Always write findings and replies in English, also for files or rules that mention Turkish. Be concise.
 reviews:
+  profile: chill
   auto_approvals:
     # Requests changes while a blocking finding is open and approves when none is left.
     enabled: true
@@ -10,6 +12,10 @@ reviews:
     allow_author_approval: false
   # A review that stops with an error must not look like a clean one.
   fail_commit_status: true
+  review_details: true
+  auto_review:
+    enabled: false
+    auto_incremental_review: false
   path_filters:
     - '!research/repos.txt'
     - '!research/scan-results.json'
@@ -17,8 +23,44 @@ reviews:
     - path: 'src/Core/**'
       instructions: >-
         Must depend only on PHP and itself. Look for icons that could be missed silently:
-        a missed icon can later be deleted while it is in use.
+        a missed icon can later be deleted while it is in use. Extra reports are acceptable.
+        Give a concrete PHP input for every missed icon. Report every variant of one root cause
+        in one finding. Only documents on the base branch can excuse a gap: do not repeat one that an
+        accepted ADR in docs/adr/ allows, or that a card in docs/sprints/ says the owner decided or
+        accepted for that exact case, unless this pull request makes it worse. Report a gap that a
+        card only plans to close, and name the card. When in doubt, report.
     - path: 'docs/**'
       instructions: >-
         docs/design.md is the source of truth and is written in Turkish on purpose.
         Report contradictions between the design, the ADRs and the cards, not style.
+    - path: 'docs/sprints/**'
+      instructions: >-
+        Cards are plans. For a card that is not built in this pull request, report only
+        contradictions with the design, an ADR, another card or shipped code, not missing detail.
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: 'Conventional Commits, lowercase, no scope, for example "feat: add php string extractor".'
+  finishing_touches:
+    autofix:
+      enabled: false
+    unit_tests:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  tools:
+    phpstan:
+      enabled: false
+    phpmd:
+      enabled: false
+    phpcs:
+      enabled: false
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - files: 'docs/adr/*.md'
+        applyTo: 'src/**'
+  learnings:
+    scope: local
