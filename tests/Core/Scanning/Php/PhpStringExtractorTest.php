@@ -267,10 +267,19 @@ final class PhpStringExtractorTest extends TestCase
             <?php
             require $argv[1];
             $extractor = new Iconshed\Core\Scanning\Php\PhpStringExtractor(new Iconshed\Core\Scanning\KnownPrefixes(['bi']));
+
+            // A pattern that fails must not hide the tag. First, since PHP keeps compiled patterns.
+            [$jit, $limit] = [ini_set('pcre.jit', '0'), ini_set('pcre.backtrack_limit', '0')];
+            echo count($extractor->extract(new Iconshed\Core\Scanning\SourceFile('a.php', "<?\n\$a = 'b';"))->warnings), "\n";
+            ini_set('pcre.jit', $jit);
+            ini_set('pcre.backtrack_limit', $limit);
+
             $codes = [
                 "<?php \$a = 'bi-a'; ?>\n<p>\n<? \$b = 'bi-b'; ?>",
                 "<?\n\$a = 'bi-a';",
                 "<?php \$a = '<? bi-b'; // <?\n?>\n<?= 'bi-a' ?>",
+                "<p>\n<?xml_parser_create(); \$a = 'bi-a';",
+                "<?php \$a = 'bi-a';\n__halt_compiler();\n<? data",
             ];
 
             foreach ($codes as $code) {
@@ -278,7 +287,7 @@ final class PhpStringExtractorTest extends TestCase
                 echo implode(',', array_column($result->usages, 'name')), '|', implode(',', array_column($result->warnings, 'line')), "\n";
             }
 
-            $xml = $extractor->extract(new Iconshed\Core\Scanning\SourceFile('a.php', "<?xml version=\"1.0\"?>\n<?php \$a = 'bi-a';"));
+            $xml = $extractor->extract(new Iconshed\Core\Scanning\SourceFile('a.php', "<?xml version=\"1.0\"?>\n<?XML-stylesheet href=\"a\"?>\n<?php \$a = 'bi-a';"));
             echo count($xml->warnings);
             PHP);
         $outcomes = [];
@@ -292,7 +301,7 @@ final class PhpStringExtractorTest extends TestCase
         unlink($script);
 
         // With the setting on, "<?xml" is a syntax error, which has a warning of its own.
-        $this->assertSame([['bi-a|3', '|1', 'bi-a|', '0'], ['bi-a,bi-b|', 'bi-a|', 'bi-a|', '1']], $outcomes);
+        $this->assertSame([['1', 'bi-a|3', '|1', 'bi-a|', '|2', 'bi-a|', '0'], ['0', 'bi-a,bi-b|', 'bi-a|', 'bi-a|', 'bi-a|', 'bi-a|', '1']], $outcomes);
     }
 
     public function test_warns_about_a_syntax_error_and_still_finds_icons(): void

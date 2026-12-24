@@ -87,18 +87,24 @@ final readonly class PhpStringExtractor implements Extractor
 
     /**
      * PHP reads "<?" as code only with "short_open_tag" on, which can differ between the web server and this process.
-     * "<?xml" is left out: a file with it works only where the setting is off.
+     * "<?xml " and "<?xml-stylesheet" are left out: with the setting on they are syntax errors.
      *
      * @return list<ScanWarning> At most one, for the first tag.
      */
     private function findShortOpenTag(SourceFile $file, PhpTokens $tokens): array
     {
         foreach ($tokens->all as $token) {
-            if ($token->is(T_INLINE_HTML) && preg_match('/<\?(?!xml)/i', $token->text, $matches, PREG_OFFSET_CAPTURE) === 1) {
+            // Only data follows.
+            if ($token->is(T_HALT_COMPILER)) {
+                break;
+            }
+
+            // A pattern that fails gives a warning too many, not one missed.
+            if ($token->is(T_INLINE_HTML) && preg_match('/<\?(?![xX][mM][lL][\s-])/', $token->text, $matches, PREG_OFFSET_CAPTURE) !== 0) {
                 return [new ScanWarning(
                     $file->path,
                     'The code after "<?" was not scanned for icons, because "short_open_tag" is off here. Write "<?php", or check its icons by hand.',
-                    $file->lineAt($token->pos + $matches[0][1]),
+                    $file->lineAt($token->pos + ($matches[0][1] ?? 0)),
                 )];
             }
         }
