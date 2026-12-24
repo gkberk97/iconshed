@@ -41,6 +41,7 @@ Dynamic icons in the same 30 projects that only `BladeString` reports: 147 bound
 - An exact usage is reported once, even when two extractors could match it. The same name at another place is another usage. This includes `svg('heroicon-o-home')` in a PHP file, which `BladeDirective` and `PhpString` both match. A dynamic usage such as `svg('heroicon-o-'.$name)` can be listed by two extractors; this does not change what `check` and `--prune` decide.
 - `menu.Blade.php` reports the icons of its Blade code.
 - A fragment such as `'heroicon-o-'` is reported as dynamic.
+- A scan with the extractors of this card that read all its views is complete, those named like `menu.Blade.php` included.
 - A view on which a pattern fails at PCRE's limits gives a warning that marks the scan as incomplete.
 
 ## Tests
@@ -54,7 +55,7 @@ S-101; the prefix list from S-103; the warning kinds of S-116.
 ## Open questions
 
 - The design uses `<x-icon name="lucide:house" />` in the extractor table but `<x-iconify>` as the working name of the library component. Proposal: recognise both, and take the component name from one constant.
-- Do the Blade extractors also read Blade code in the strings of PHP files, in heredocs such as `Blade::render(<<<'BLADE' ... BLADE)` and in ordinary strings such as `Blade::render('<x-heroicon-o-home />')`? S-103 found 4 quoted names in 2 of 60 projects that no extractor finds; unquoted names were not counted. Proposal: yes. To be settled before `--prune` is released.
+- Do the Blade extractors also read Blade code in the strings of PHP files, in heredocs such as `Blade::render(<<<'BLADE' ... BLADE)` and in ordinary strings such as `Blade::render('<x-heroicon-o-home />')`? S-103 found 4 quoted names in 2 of 60 projects that no extractor finds; no component tag such as `<x-heroicon-o-home />` occurs in their PHP files. Proposal: yes, and settle it before `--prune` is released.
 - Is an icon inside `@if (false)` or similar counted? Proposal: yes; the scan does not evaluate code.
 - **How are comments and blocks told apart, and when is a view read incompletely?** Found by the reviews of 2026-12-24, checked with `BladeCompiler` of Laravel 13.48; the answer needs a rule for all of these, with a measurement on the views of the 60 projects, and criteria for each:
   - Laravel takes out `@verbatim` blocks first, then `@php` blocks, then comments. In `@php $open = '{{--'; @endphp <x-heroicon-o-home /> {{-- note --}}` the icon is drawn.

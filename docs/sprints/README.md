@@ -20,7 +20,9 @@
 | [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | done, PR #10 |
 | [S-116](S-116-incomplete-scan-warnings.md) | Mark warnings that mean an incomplete scan | S-103 | proposed, next |
 
-Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102, S-104 and S-105 must be done before the commands phase: until S-102, no extractor reads Blade files, so every project with views has an incomplete scan, and S-105 brings the annotations that S-116 proposes for accepting a dynamic usage. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
+The number after S-114 was planned for a card that was not opened and is not used again; its subject is the known limit in [S-103](S-103-php-string-extractor.md).
+
+Suggested order: S-101, S-109, S-103, S-116, S-102, S-104, S-105. S-116, S-102 and S-104 must be done before the commands phase, and S-105 too if the owner accepts the proposal of S-116: until S-102, no extractor reads Blade files, so every project with views has an incomplete scan, and S-105 brings the annotations that S-116 proposes for accepting a dynamic usage. Until S-104, S-103 reports a case of Filament's `Heroicon` enum in an icon call as dynamic, and no extractor reports one elsewhere, as in `['icon' => Heroicon::Home]`. S-106, S-108 and the selection part of S-107 are independent and can run alongside.
 
 ## Changes from the split in the handoff
 
@@ -36,14 +38,14 @@ Laravel 11 support was added outside the cards (PR #2, [ADR-0003](../adr/0003-su
 Questions for the commands phase, found while reviewing S-101 and planning S-103:
 
 - **Pruning after an incomplete scan.** An unreadable file, a skipped link or a missing path can hide a used icon, and so can a file skipped because it is too large or could need more memory than is left, a PHP file with short open tags that the scan did not read as code, and any file with a syntax error, where a stray quote or comment can hide a call from the tokenizer. The design has no rule for this. Decided by the owner on 2026-12-24: `--prune` refuses while a file could not be scanned completely; no second scan tries to read such a file ([S-112](S-112-text-scan-fallback.md)). [S-116](S-116-incomplete-scan-warnings.md) marks these warnings and holds what is still open: some kinds, how a project accepts such a path or a dynamic usage, and what `check` and `sync` do.
-- **Names the scan misses without a warning.** `$i = 'bi-up'; $i . '-fill'` outside an icon call, a prefix that is put together or comes from a variable, such as `'bi' . '-' . $n` or `"{$set}-home"`, placeholders such as `'bi-{n}'`, and Blade code in PHP strings (below): the open questions of [S-103](S-103-php-string-extractor.md) and [S-102](S-102-blade-extractors.md) must be settled before `--prune` is released.
+- **Names the scan misses without a warning.** `$i = 'bi-up'; $i . '-fill'` outside an icon call, a prefix that is put together or comes from a variable, such as `'bi' . '-' . $n` or `"{$set}-home"`, placeholders such as `'bi-{n}'`, and Blade code in PHP strings (below). Proposal: settle these open questions of [S-103](S-103-php-string-extractor.md) and [S-102](S-102-blade-extractors.md) before `--prune` is released.
 - **Absolute paths in config.** The scanner accepts only paths relative to the project, so `app_path()` gives a warning. Should the Laravel adapter convert them?
 - **Prefixes of installed set packages.** Set packages register themselves with the blade-icons `Factory`, so their prefixes are not in the `blade-icons` config, where the design looks for them. `Factory::all()` lists them but is marked `@internal`. Should the adapter use it, or read each set's own config, such as `blade-heroicons.prefix`? Fixed data from `spec/` is not enough, because a project can change the prefix.
 - **The project's own sets.** A prefix from a set the project made itself is an icon, but must not be downloaded from Iconify or reported as missing.
 
 Question for S-102, found while measuring S-103:
 
-- **Blade code in PHP strings.** A heredoc such as `Blade::render(<<<'BLADE' ... icon="tabler-plus" ... BLADE)` contains icons that no extractor finds: 4 quoted names in 2 of 60 projects; unquoted ones were not counted. An ordinary string such as `Blade::render('<x-heroicon-o-home />')` has the same gap. The design allows no missed icon. Proposal: `BladeString` and `BladeComponent` also read the strings of PHP files, heredocs included.
+- **Blade code in PHP strings.** A heredoc such as `Blade::render(<<<'BLADE' ... icon="tabler-plus" ... BLADE)` contains icons that no extractor finds: 4 quoted names in 2 of 60 projects. An ordinary string such as `Blade::render('<x-heroicon-o-home />')` has the same gap, but no such tag occurs in the PHP files of these projects. The design allows no missed icon. Proposal: `BladeString` and `BladeComponent` also read the strings of PHP files, heredocs included.
 
 Work the commands phase must include, decided in [ADR-0005](../adr/0005-prefix-list-fallback.md):
 
