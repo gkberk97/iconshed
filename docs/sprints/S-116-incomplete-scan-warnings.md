@@ -6,7 +6,7 @@ The owner decided on 2026-12-24 that pruning stops while a file could not be sca
 
 ## Scope
 
-- `ScanWarning` gets a kind, an enum, that tells a warning that can hide a used icon from one that cannot. `ScanResult` says whether the scan is complete.
+- `ScanWarning` gets a kind, an enum with one value for each reason, such as a syntax error or a file above 512 KB. Each value says whether it can hide a used icon. A command can then tell two warnings on one path apart without reading the message. `ScanResult` says whether the scan is complete.
 - **In doubt, incomplete.** A warning counts as harmless only if it cannot hide a used icon. One warning that covers several cases, such as the finder's for an entry without access, a broken link or a pipe, takes the kind of the worst of them.
 - The warning for a file that no extractor would read by its name, such as a link `logo.png` to an image outside the project, is harmless. That holds only where the scan knows that the path is a file. A broken link or an entry without access can stand for a directory with views, so it stays incomplete whatever its name; the project removes the link or accepts the path (see the open questions).
 - Every warning the code gives on 2026-12-24, with the proposed kind. The two warnings this card adds, below the table, are incomplete too:
