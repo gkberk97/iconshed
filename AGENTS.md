@@ -44,7 +44,7 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - Use enums instead of groups of boolean flags. Name constants; no magic values.
 - Size limits: function body 40 lines, 4 parameters, 3 levels of nesting, 300 lines per file (tests excluded). Split when exceeded. `SizeLimitsRule` enforces this for `src/`.
 - No dead code, no commented-out code. A `TODO` names its card: `TODO(S-101): ...`.
-- Any exception to these rules, including a PHPStan ignore, has the narrowest scope and a comment: `// standards-exception(<rule>): <reason>, <card or ADR>`.
+- Any exception to these rules has the narrowest scope and a comment: `// standards-exception(<rule>): <reason>, <card or ADR>`. A PHPStan ignore names its reason where PHPStan looks for it: `// @phpstan-ignore <identifier> (<reason>, <card or ADR>)`.
 
 ### Errors
 
