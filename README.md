@@ -38,6 +38,8 @@ composer install
 composer check
 ```
 
+Right after a security fix in a dependency, `composer install` can fail: Composer refuses the version with the problem, and `composer.json` holds back every release of the last two days (Composer 2.11 and later). Then run `composer update --no-cooldown` instead.
+
 The rules for code and tests are in [AGENTS.md](AGENTS.md), the next steps in the [sprint cards](docs/sprints/README.md). The [design document](docs/design.md) (in Turkish) holds the plan and the measurements behind it.
 
 ## License

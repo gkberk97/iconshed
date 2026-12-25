@@ -62,7 +62,12 @@
         "hooks": "sh .githooks/install.sh"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "policy": {
+            "cooldown": {
+                "period": "2 days"
+            }
+        }
     },
     "minimum-stability": "stable",
     "prefer-stable": true

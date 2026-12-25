@@ -15,6 +15,9 @@ concurrency:
 env:
   # Inside the workspace, because hashFiles() finds no file outside of it.
   COMPOSER_CACHE_DIR: ${{ github.workspace }}/.composer-cache
+  # Switches off the two days in composer.json. CI holds no secrets, and Composer refuses versions with a known security
+  # problem, so for two days after a fix it would find nothing to install.
+  COMPOSER_POLICY_COOLDOWN_PERIOD: '0'
 
 jobs:
   tests:
