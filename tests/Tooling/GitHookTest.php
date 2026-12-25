@@ -36,7 +36,7 @@ final class GitHookTest extends TestCase
             $this->markTestSkipped('Needs Git and a POSIX shell.');
         }
 
-        $this->assertSame([0, []], $this->execute('git init --quiet'));
+        $this->assertSame([0, []], $this->execute('git init --quiet && git add .githooks'));
     }
 
     protected function tearDown(): void
@@ -68,6 +68,38 @@ final class GitHookTest extends TestCase
         $this->assertSame([0, []], $this->execute($this->install));
 
         $this->assertHookIsACopy();
+    }
+
+    public function test_keeps_the_installed_hook_when_the_copy_fails(): void
+    {
+        $this->execute($this->install.' && mv .githooks/pre-push .githooks/moved');
+        $hooks = $this->execute('ls -l .git/hooks; cat .git/hooks/pre-push');
+
+        $this->assertNotSame(0, $this->execute($this->install)[0]);
+
+        $this->assertSame($hooks, $this->execute('ls -l .git/hooks; cat .git/hooks/pre-push'));
+    }
+
+    public function test_leaves_other_files_in_the_hook_folder_alone(): void
+    {
+        $this->execute('echo mine > .git/hooks/pre-push.new');
+
+        $this->assertSame([0, []], $this->execute($this->install));
+
+        $this->assertSame([0, ['mine']], $this->execute('cat .git/hooks/pre-push.new'));
+    }
+
+    public function test_names_the_hooks_that_stop_with_the_old_setting(): void
+    {
+        $this->execute('git config core.hooksPath .githooks && touch .githooks/commit-msg .githooks/pre-commit other');
+
+        $this->assertSame([0, [
+            'Git no longer runs hooks from ".githooks". To keep yours, move them to ".git/hooks":',
+            '.githooks/commit-msg',
+            '.githooks/pre-commit',
+        ]], $this->execute($this->install));
+        $this->assertHookIsACopy();
+        $this->assertSame([0, []], $this->execute($this->install));
     }
 
     #[DataProvider('hooksOfTheUser')]

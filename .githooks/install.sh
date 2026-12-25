@@ -5,7 +5,12 @@ set -e
 
 # "composer hooks" used to set this instead. It always goes, also when the script stops below, because with it Git
 # ignores the user's own hooks.
-git config --unset-all core.hooksPath '^\.githooks$' || true
+if git config --unset-all core.hooksPath '^\.githooks$'; then
+    others=$(git ls-files --others .githooks)
+    if [ -n "$others" ]; then
+        printf 'Git no longer runs hooks from ".githooks". To keep yours, move them to "%s":\n%s\n' "$(git rev-parse --git-path hooks)" "$others" >&2
+    fi
+fi
 
 if folder=$(git config core.hooksPath); then
     echo "Git takes its hooks from \"$folder\" (core.hooksPath), so ours was not installed. Unless a hook there calls \"composer check\", pushes are not checked: remove that setting and run \"composer hooks\" again, or run the check yourself." >&2
@@ -21,8 +26,10 @@ if { [ -e "$hook" ] || [ -L "$hook" ]; } && ! grep -q '^# Copied by "composer ho
 fi
 
 mkdir -p "$(dirname "$hook")"
-# Removed first, because cp writes through a link and keeps the permissions of a file that is there.
-rm -f "$hook"
-cp .githooks/pre-push "$hook"
+# Renamed at the end, so that a failure leaves the old hook in place. This also replaces a link, not its target.
+new=$(mktemp "$hook.XXXXXX")
+trap 'rm -f "$new"' EXIT
+cp .githooks/pre-push "$new"
 # Git ignores a hook that is not executable.
-chmod +x "$hook"
+chmod 755 "$new"
+mv -f "$new" "$hook"
