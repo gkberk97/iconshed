@@ -15,7 +15,7 @@
 - A file with invalid UTF-8 becomes a warning and is still scanned, so its icons are not missed.
 - A symbolic link to a directory is not followed and becomes a warning.
 - A configured path that does not exist becomes a warning; the scan continues.
-- A file without icons yields an empty result, not an error (Unicon regression).
+- A file without icons yields an empty result, not an error.
 - Reported paths are relative to the project root with forward slashes on every platform.
 - Results have a stable order, so repeated scans are identical.
 - Nothing in `src/Core/` depends on `Illuminate\*`, and a test enforces it.

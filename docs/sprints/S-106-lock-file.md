@@ -1,12 +1,14 @@
 # S-106: Lock file reading, writing and validation
 
-**Goal:** read and write `icons.lock.json` safely. Deletion will rely on this file alone.
+**Waits for `sync`.** Findings F-24, F-25 and F-27 of the [known findings](../known-findings.md) come first. They decide who owns an icon set, where the SVG files come from, and which fields the lock file needs, so the schema and this card will change.
+
+**Goal:** read and write `icons.lock.json` safely. `--prune` may delete only files that are recorded in it.
 
 ## Scope
 
 - `readonly` objects in `src/Core/` for the lock file, set and icon entries; an enum for `reason`.
 - Reader that validates and reports precise errors; writer with stable output.
-- Review `spec/lock.schema.json` from Sprint 0 against the implementation.
+- Review the draft `spec/lock.schema.json` against the implementation.
 - Out of scope: comparing the lock file with the code, pruning, downloading.
 
 ## Acceptance criteria
@@ -31,4 +33,4 @@ None.
 
 - Validating against the schema in tests needs a development dependency such as a JSON Schema validator. Approve one, or keep hand-written checks only?
 - Hashes and line endings: if git converts an SVG to CRLF on Windows, its hash changes. Hash normalised content, or document a `.gitattributes` rule?
-- The design allows a local Iconify JSON file as a source, but the lock example only shows `"source": "iconify"`. Is another value needed?
+- The schema allows only `"source": "iconify"`. Is another value needed? The answer follows from F-25.

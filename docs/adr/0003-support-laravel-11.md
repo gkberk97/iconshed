@@ -13,7 +13,7 @@ ADR-0001 dropped Laravel 11 because its security support ended on 2026-03-12 and
 
 ## Decision
 
-Require `illuminate/support: ^11.0 || ^12.0 || ^13.0`. CI runs Laravel 11 on PHP 8.2-8.4 and, in those jobs only, tells Composer to ignore the advisories of `laravel/framework` 11. Advisories of other packages still block. This needs Composer 2.11 or later. The README recommends Laravel 12 or later.
+Require `illuminate/support: ^11.0 || ^12.0 || ^13.0`. CI runs Laravel 11 on PHP 8.2-8.4 and, in those jobs only, tells Composer to ignore the advisories of `laravel/framework` 11. Advisories of other packages still block. This needs Composer 2.10 or later. The README recommends Laravel 12 or later.
 
 ## Alternatives
 

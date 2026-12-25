@@ -25,3 +25,7 @@ The design takes the known prefixes from the blade-icons config and the lock fil
 - The first scan of a new project can have more false matches than later ones.
 - The commands phase builds the list. The prefix data must then be part of the released package, so `.gitattributes` must stop excluding it.
 - Once a project has a set, a name from another set, such as `'lucide-house'` in a project with only Heroicons, gives a warning and is not downloaded until the set is added. `'bi-weekly'` also gives only a warning.
+
+## Since ADR-0007
+
+Added on 2026-12-25. The first release has no `sync`, so the reason for this decision, a first `sync` that would download nothing, does not apply to it. [S-121](../sprints/S-121-icon-sets.md) proposes to read the sets from the running application instead, without a config key for further sets. Until the owner decides, this ADR holds.
