@@ -18,10 +18,10 @@ Decided by the owner on 2026-12-24: `--prune` refuses while a file could not be 
 | File above 512 KB, or skipped for memory | incomplete |
 | Syntax error, or short open tags that were not read as code | incomplete |
 | Configured path that is empty, absolute, missing, excluded or outside the project | incomplete |
-| Linked directory, or linked file that leads outside the project | incomplete, but harmless for a linked file that is no PHP file or view, such as `logo.png` |
+| Linked directory, or linked file that leads outside the project | incomplete, but harmless for a linked file that no extractor reads, such as `logo.png`. A file named by a `Custom` pattern of [S-105](S-105-annotation-custom-extractors.md) is read |
 | File that is not valid UTF-8 but was scanned | harmless |
 
-- New warnings that mark the scan as incomplete: a PHP file or view with a zero byte, as in UTF-16, and a pattern that PCRE gives up on. The first release does without the one for the zero byte: none of the 60 projects has such a file, and with PHP's default settings a UTF-16 file runs neither as PHP nor as a Blade view. [S-102](S-102-blade-extractors.md) brings the one for patterns in views. [S-120](S-120-scanned-folders.md) adds two more, which mark it too: an empty list of paths, and a path without any PHP file or view.
+- New warnings that mark the scan as incomplete: a file that an extractor reads and that holds a zero byte, as in UTF-16, and a pattern that PCRE gives up on. The first release does without the one for the zero byte: none of the 60 projects has such a file, and with PHP's default settings a UTF-16 file runs neither as PHP nor as a Blade view. [S-102](S-102-blade-extractors.md) brings the one for patterns in views. [S-120](S-120-scanned-folders.md) adds two more, which mark it too: an empty list of paths, and a path without any file that an extractor reads.
 - An ADR records the rule for the commands. Out of scope: the commands themselves.
 
 ## Acceptance criteria
@@ -42,5 +42,5 @@ None.
 ## Open questions
 
 - How does a project accept a path that can never be scanned completely, such as a code template with `class {{ name }}`? Proposal: a config key for accepted paths. A new problem on such a path blocks again, and accepting a directory does not accept the files in it.
-- Does one name in `keep` or in an `icons:` annotation lift the block of all dynamic usages, as in the first design? Proposal: no, each protects only the names it lists. F-26 proposes a rule that needs no such block.
+- Does one name in `keep` or in an `icons:` annotation lift the block of all dynamic usages, as in the first design? Proposal: no, each protects only the names it lists, and each dynamic usage is accepted on its own, by an annotation next to it ([S-105](S-105-annotation-custom-extractors.md)). F-26 proposes a rule that needs no such block.
 - What does `sync` do after an incomplete scan? Proposal: it writes the icons it found and shows the warnings.

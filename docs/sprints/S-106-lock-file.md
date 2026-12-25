@@ -2,7 +2,7 @@
 
 **Waits for `sync`.** Findings F-24, F-25 and F-27 of the [known findings](../known-findings.md) come first. They decide who owns an icon set, where the SVG files come from, and which fields the lock file needs, so the schema and this card will change.
 
-**Goal:** read and write `icons.lock.json` safely. Deletion will rely on this file alone.
+**Goal:** read and write `icons.lock.json` safely. `--prune` may delete only files that are recorded in it.
 
 ## Scope
 
