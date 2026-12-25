@@ -10,10 +10,10 @@ return (new Configuration)
     ->ignoreErrorsOnPackage('laravel/framework', [ErrorType::SHADOW_DEPENDENCY])
     ->ignoreErrorsOnPackage('illuminate/support', [ErrorType::UNUSED_DEPENDENCY])
     // Part of orchestra/testbench, which pins its version.
-    ->ignoreErrorsOnPackage('orchestra/testbench-core', [ErrorType::SHADOW_DEPENDENCY])
+    ->ignoreErrorsOnPackageAndPath('orchestra/testbench-core', __DIR__.'/tests', [ErrorType::SHADOW_DEPENDENCY])
     // PHPStan brings its own copy, which its rules must use.
-    ->ignoreErrorsOnPackage('nikic/php-parser', [ErrorType::SHADOW_DEPENDENCY])
+    ->ignoreErrorsOnPackageAndPath('nikic/php-parser', __DIR__.'/tests', [ErrorType::SHADOW_DEPENDENCY])
     // The commands will read the icon sets from it (S-121). Remove this line then.
     ->ignoreErrorsOnPackage('blade-ui-kit/blade-icons', [ErrorType::UNUSED_DEPENDENCY])
     // Optional: the test that uses it is skipped where it is missing, as on Windows.
-    ->ignoreErrorsOnExtension('ext-posix', [ErrorType::SHADOW_DEPENDENCY]);
+    ->ignoreErrorsOnExtensionAndPath('ext-posix', __DIR__.'/tests', [ErrorType::SHADOW_DEPENDENCY]);
