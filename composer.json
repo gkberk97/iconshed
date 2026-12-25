@@ -59,7 +59,7 @@
             "@deps",
             "@test"
         ],
-        "hooks": "git config core.hooksPath .githooks"
+        "hooks": "sh .githooks/install.sh"
     },
     "config": {
         "sort-packages": true

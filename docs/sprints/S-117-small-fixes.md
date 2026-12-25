@@ -22,6 +22,10 @@ Tests:
 - A test beside `CoreIndependenceTest` finds network, clock, environment, output and static state in `src/Core/`. PHPStan reports an ignore without a reason.
 - `DocumentationTest` also looks for unknown cards and ADRs in `tests/`, `.github/`, `research/`, `spec/` and the PHP files of the root. `tests/Docs/` stays out, because its cases hold made-up numbers.
 
+Local checks:
+
+- `composer hooks` copies `pre-push` into the hook folder of the clone, instead of setting `core.hooksPath` to `.githooks/`. [S-109](S-109-static-analysis.md) describes it.
+
 CI:
 
 - Two more jobs in the matrix, both on Ubuntu with Laravel 13 and `prefer-stable`: PHP 8.5, which the owner asked for on 2026-12-21, and PHP 8.6 as a thread-safe build. `AGENTS.md` and the design then name them. They are `include` entries of the `tests` job, which `CI passed` already needs. Check first in the documentation of `shivammathur/setup-php` that the pinned version installs both.

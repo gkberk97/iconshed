@@ -10,7 +10,7 @@ Approved by the owner on 2026-12-20.
 - PHPStan goes from level 8 to 10, with the strict, deprecation and PHPUnit rules and a dead code check.
 - Architecture rules in `tests/Architecture/`: `src/Core/` depends only on PHP and itself, classes are `final`, and the size limits hold for `src/`.
 - The nesting limit counts control structures, not `match` or ternaries, and starts again at zero in a closure.
-- An optional git hook runs `composer check` before a push. `composer hooks` enables it per clone and replaces hooks in `.git/hooks`. It checks the working tree, not the pushed commits; CI covers that.
+- An optional git hook runs `composer check` before a push. `composer hooks` copies it into the hook folder of the clone, unless another `pre-push` hook is there, and has to run again when `.githooks/pre-push` changes. The hook checks the working tree, not the pushed commits; CI covers that.
 - CI runs `composer check` and `composer audit`, and checks the workflow file with zizmor. Actions are pinned to a commit hash.
 - Dependabot opens one pull request a month with updates of the pinned actions.
 - Out of scope: mutation testing.

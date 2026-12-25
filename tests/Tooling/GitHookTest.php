@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iconshed\Tests\Tooling;
+
+use Iconshed\Tests\Support\TemporaryProject;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The script behind "composer hooks", in a clone of its own.
+ */
+#[Group('tooling')]
+final class GitHookTest extends TestCase
+{
+    private TemporaryProject $clone;
+
+    protected function setUp(): void
+    {
+        $this->clone = new TemporaryProject;
+
+        foreach (['install.sh', 'pre-push'] as $file) {
+            $this->clone->write(".githooks/{$file}", (string) file_get_contents(dirname(__DIR__, 2)."/.githooks/{$file}"));
+        }
+
+        if ($this->execute('git --version')[0] !== 0) {
+            $this->markTestSkipped('Needs Git and a POSIX shell.');
+        }
+
+        $this->assertSame([0, []], $this->execute('git init --quiet && git add .githooks'));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clone->delete();
+    }
+
+    public function test_copies_the_hook_into_the_clone(): void
+    {
+        $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+
+        $this->assertHookIsACopy();
+    }
+
+    public function test_replaces_what_was_set_up_before(): void
+    {
+        $this->execute('git config core.hooksPath .githooks && ln -s ../../.githooks/pre-push .git/hooks/pre-push');
+
+        $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+
+        $this->assertHookIsACopy();
+        $this->assertSame([0, ['.git/hooks']], $this->execute('git rev-parse --git-path hooks'));
+    }
+
+    public function test_replaces_an_older_version_of_the_hook(): void
+    {
+        foreach (['check', 'test', 'lint'] as $script) {
+            $this->clone->write('.githooks/pre-push', "#!/bin/sh\nexec composer {$script}\n");
+
+            $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+
+            $this->assertHookIsACopy();
+        }
+    }
+
+    #[DataProvider('hooksOfTheUser')]
+    public function test_leaves_a_hook_of_the_user_alone(string $create): void
+    {
+        $this->execute($create);
+        $hook = $this->execute('ls -l .git/hooks/pre-push; cat .git/hooks/pre-push');
+
+        [$exitCode, $output] = $this->execute('sh .githooks/install.sh');
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('There is another hook in ".git/hooks/pre-push"', $output[0]);
+        $this->assertCount(1, $output);
+        $this->assertSame($hook, $this->execute('ls -l .git/hooks/pre-push; cat .git/hooks/pre-push'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function hooksOfTheUser(): iterable
+    {
+        yield 'file' => ['echo "echo mine" > .git/hooks/pre-push'];
+        yield 'link whose target is missing' => ['ln -s /mnt/gone/pre-push .git/hooks/pre-push'];
+    }
+
+    public function test_leaves_a_hook_folder_of_the_user_alone(): void
+    {
+        $this->execute('git config core.hooksPath mine');
+
+        [$exitCode, $output] = $this->execute('sh .githooks/install.sh');
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('core.hooksPath', implode("\n", $output));
+        $this->assertSame([0, ['mine']], $this->execute('git config core.hooksPath'));
+        $this->assertFileDoesNotExist($this->clone->root.'/.git/hooks/pre-push');
+    }
+
+    private function assertHookIsACopy(): void
+    {
+        $hook = $this->clone->root.'/.git/hooks/pre-push';
+
+        $this->assertFalse(is_link($hook));
+        $this->assertTrue(is_executable($hook));
+        $this->assertFileEquals($this->clone->root.'/.githooks/pre-push', $hook);
+    }
+
+    /**
+     * Without the environment of this process: during a push it can name the repository that is pushed.
+     *
+     * @return array{int, list<string>} The exit code and the output.
+     */
+    private function execute(string $command): array
+    {
+        exec(sprintf(
+            'cd %s && env -i PATH=%s GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh -c %s 2>&1',
+            escapeshellarg($this->clone->root),
+            escapeshellarg((string) getenv('PATH')),
+            escapeshellarg($command),
+        ), $output, $exitCode);
+
+        return [$exitCode, $output];
+    }
+}
