@@ -488,7 +488,7 @@ final class PhpStringExtractorTest extends TestCase
     public function test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre(): void
     {
         $previousJit = ini_set('pcre.jit', '0');
-        $previousLimit = ini_set('pcre.backtrack_limit', '1');
+        $previousLimit = ini_set('pcre.backtrack_limit', '0');
 
         try {
             $usages = $this->usages('$a->{"ic\x6fn"}($c); $a = ["bi-\x78", "bi-\x78".$b, "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");

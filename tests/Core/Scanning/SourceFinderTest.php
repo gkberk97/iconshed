@@ -375,7 +375,7 @@ final class SourceFinderTest extends TestCase
 
         $this->assertSame(['app/Linked.php', 'app/Menu.php'], $finder->find($root, ['app'])->files);
         // The application can resolve its own path between two scans.
-        $this->assertSame($this->project->root.'/one', realpath($root));
+        $this->assertSame(realpath($this->project->root.'/one'), realpath($root));
         $this->repoint('current', 'two');
         $found = $finder->find($root, ['app']);
 
@@ -392,7 +392,7 @@ final class SourceFinderTest extends TestCase
         $this->project->link('one', 'current');
         $root = $this->project->root.'/current';
 
-        $this->assertSame($this->project->root.'/one', realpath($root));
+        $this->assertSame(realpath($this->project->root.'/one'), realpath($root));
         $this->repoint('current', 'two');
         $found = (new SourceFinder)->find($root, ['app']);
 
@@ -505,6 +505,10 @@ final class SourceFinderTest extends TestCase
 
     private function findWithMode(string $directory, int $mode): FoundSources
     {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('No permission stops root.');
+        }
+
         $path = $this->project->root.'/'.$directory;
         chmod($path, $mode);
 
