@@ -8,8 +8,7 @@ A **proposed** card waits for the owner's approval. What neither an ADR nor the 
 
 | Card | Title | Depends on | Status |
 | --- | --- | --- | --- |
-| [S-117](S-117-small-fixes.md) | Small fixes in the scanner, the tests and CI | - | proposed, next |
-| [S-107](S-107-corpus-tests.md) | The 60 projects as a repeatable measurement | - | proposed |
+| [S-107](S-107-corpus-tests.md) | The 60 projects as a repeatable measurement | - | proposed, next |
 | [S-118](S-118-simpler-php-extractor.md) | A simpler `PhpString` extractor | S-107 | proposed |
 | [S-119](S-119-missed-php-forms.md) | Icon forms that PHP files still hide | S-107, S-118 | proposed |
 | [S-102](S-102-blade-extractors.md) | Icons in Blade views | S-107, S-118, S-119 | proposed |
@@ -41,6 +40,7 @@ The first design also wrote the used icons into the project and deleted the othe
 | [S-109](S-109-static-analysis.md) | Local static analysis and architecture checks | - | done, PR #6 |
 | [S-110](S-110-system-checks.md) | Checks for the package as a whole | S-109 | done, PR #7 |
 | [S-114](S-114-link-swap-check.md) | Check links again when a file is read | S-103 | done, PR #10 |
+| [S-117](S-117-small-fixes.md) | Small fixes in the scanner, the tests and CI | - | done, PR #14 |
 
 Laravel 11 support was added without a card ([ADR-0003](../adr/0003-support-laravel-11.md), PR #2).
 

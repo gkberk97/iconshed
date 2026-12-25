@@ -12,10 +12,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Inside the workspace, because hashFiles() finds no file outside of it.
+  COMPOSER_CACHE_DIR: ${{ github.workspace }}/.composer-cache
+  # Switches off the two days in composer.json. CI holds no secrets, and Composer refuses versions with a known security
+  # problem, so for two days after a fix it would find nothing to install.
+  COMPOSER_POLICY_COOLDOWN_PERIOD: '0'
+
 jobs:
   tests:
-    name: PHP ${{ matrix.php }}, Laravel ${{ matrix.laravel }}, ${{ matrix.stability }}, ${{ matrix.os }}
+    name: PHP ${{ matrix.php }}${{ matrix.thread-safe && ' (thread-safe)' || '' }}, Laravel ${{ matrix.laravel }}, ${{ matrix.stability }}, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +41,16 @@ jobs:
             php: '8.4'
             laravel: '13'
             stability: prefer-stable
+          - os: ubuntu-latest
+            php: '8.5'
+            laravel: '13'
+            stability: prefer-stable
+          # Only a thread-safe build notices when SourceFinder no longer clears the realpath cache.
+          - os: ubuntu-latest
+            php: '8.6'
+            laravel: '13'
+            stability: prefer-stable
+            thread-safe: true
     defaults:
       run:
         shell: bash
@@ -45,13 +63,32 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: fileinfo, mbstring, pdo_sqlite
           coverage: none
+        env:
+          phpts: ${{ matrix.thread-safe && 'ts' || 'nts' }}
+      # setup-php takes a wrong value of "phpts" for a normal build and does not say so.
+      - if: matrix.thread-safe
+        run: php -v | grep -F '(ZTS)'
       # Laravel 11 has no release without known advisories, so Composer refuses to install it (ADR-0003).
       - if: matrix.laravel == '11'
         run: >-
           composer config --json policy.advisories.ignore
           '{"laravel/framework": {"constraint": "^11.0", "on-audit": false, "reason": "End of life, see ADR-0003"}}'
       - run: composer require "illuminate/support:${{ matrix.laravel }}.*" --no-update --no-interaction
+      # The key is the beginning of every key that this job saves, so it finds the newest archives of the job.
+      - &restore-downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: downloads
+        with:
+          path: .composer-cache
+          key: composer-${{ github.job }}-${{ strategy.job-index }}-
       - run: composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
+      # Saves only if there are new archives. Also after a refused download (HTTP 429), so that the next try needs fewer.
+      - &save-downloads
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && !endsWith(steps.downloads.outputs.cache-matched-key, hashFiles('.composer-cache/files/**')) }}
+        with:
+          path: .composer-cache
+          key: ${{ steps.downloads.outputs.cache-primary-key }}${{ hashFiles('.composer-cache/files/**') }}
       # In a Turkish locale "I" is not the capital of "i"; a test checks that the scan does not depend on it.
       # The grep fails the job if the locale is missing, so that the test cannot be skipped unnoticed.
       - if: runner.os == 'Linux'
@@ -62,6 +99,7 @@ jobs:
   quality:
     name: Quality
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,13 +108,16 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
+      - *restore-downloads
       - run: composer update --prefer-dist --no-interaction --no-progress
+      - *save-downloads
       - run: composer check
       - run: composer audit
 
   install:
     name: Install in Laravel ${{ matrix.laravel }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -90,13 +131,16 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
+      - *restore-downloads
       - run: tests/EndToEnd/install.sh "$LARAVEL"
         env:
           LARAVEL: ${{ matrix.laravel }}
+      - *save-downloads
 
   workflows:
     name: zizmor
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +157,7 @@ jobs:
     if: always()
     needs: [tests, quality, install, workflows]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions: {}
     steps:
       - run: test "$FAILED" = false

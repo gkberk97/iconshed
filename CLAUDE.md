@@ -7,7 +7,7 @@
 - Read `docs/design.md` and the current card in `docs/sprints/` before changing code.
 - Use Context7 for library documentation; say which docs you checked when you rely on them.
 - For changes touching more than three files, outline the plan first and wait for approval.
-- At the start of a session, run `git config core.hooksPath`. `.githooks` means every push is checked. If it is empty and the folder from `git rev-parse --git-path hooks` has only `.sample` files or does not exist, run `composer hooks`. In every other case ask first, because `composer hooks` would switch off the owner's setting.
+- At the start of a session, run `git config core.hooksPath` and compare `pre-push` in the folder from `git rev-parse --git-path hooks` with `.githooks/pre-push`. Nothing printed, the same content and executable: every push is checked. If the setting is `.githooks`, or it is empty and there is no `pre-push`, run `composer hooks`. In every other case ask first, because the setting or the hook may be the owner's.
 - Run `composer check` after each finished step and before declaring a task done, and report its results. Fix what it finds; never push with `--no-verify`.
 - **Independent review, every session.** Before the closing report, have a fresh subagent on Fable (`model: "fable"`) review the session's work. After hard or complex work, do it right away instead of waiting for the end of the session.
   - Give the reviewer the diff, the card and the relevant rules. Do not give it your conclusions or your own list of suspected problems.

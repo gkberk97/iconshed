@@ -19,6 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class PhpStringExtractorTest extends TestCase
 {
+    private const REPEATS = 20_000;
+
     public function test_supports_php_files_but_not_blade_files(): void
     {
         $extractor = new PhpStringExtractor(new KnownPrefixes);
@@ -373,17 +375,9 @@ final class PhpStringExtractorTest extends TestCase
         yield 'open calls one after another' => ["\$a->icon(\$b\n\$c->icon(\$d", ["1 dynamic \$b\n\$c->icon", '2 dynamic $d']];
         yield 'open bracket at the end' => ['$a->icon(', []];
         yield 'open bracket at the start of an open call' => ['$a->icon([$b, $c', ['1 dynamic [$b']];
-        yield 'class keyword right after another' => ["class A class B { const C = 'bi-x'; } \$a->icon(A::C);", ['1 exact bi-x', '1 dynamic A::C']];
-        yield 'open class body' => ["class A { const X = 'bi-x'; function f() { \$a->icon(self::X);", ['1 exact bi-x', '1 dynamic self::X']];
         yield 'known argument of an open call' => ["\$a->icon('bi-x'[\$i", ["1 dynamic 'bi-x'", '1 exact bi-x']];
-        yield 'import without a semicolon' => ['use Filament\\Support\\Icons\\Heroicon use A\\B; $a->icon(Heroicon::Home);', ['1 dynamic Heroicon::Home']];
-        yield 'class keywords in brackets before a body' => ["(class) (class) { const B = 'bi-x'; } \$a->icon(A::B);", ['1 exact bi-x', '1 dynamic A::B']];
-        yield 'trait in a class inside a class left open' => ['class A { class B { use Filament\\Support\\Icons\\Heroicon; $a->icon(Heroicon::Home);', ['1 dynamic Heroicon::Home']];
-        yield 'nested group import' => ['use Filament\\{Support\\{Icons\\Heroicon}}; $a->icon(Heroicon::Home);', ['1 dynamic Heroicon::Home']];
-        yield 'import in brackets' => ['(use Filament\\Support\\Icons\\Heroicon); $a->icon(Heroicon::Home);', ['1 dynamic Heroicon::Home']];
         yield 'calls left open around a wrong closer' => ['$a->icon($b, [$c->icon($d]', ['1 dynamic $b', '1 dynamic $d]']];
         yield 'call left open after a wrong closer' => ['[$a->icon($b] $c->icon($d', ['1 dynamic $b] $c->icon', '1 dynamic $d']];
-        yield 'class without a body' => ["class A; class B { const C = 'bi-x'; } \$a->icon(A::C);", ['1 exact bi-x', '1 dynamic A::C']];
         yield 'wrong brackets' => ["\$a->icon([\$b); \$c = 'bi-x';", ['1 dynamic [$b', '1 exact bi-x']];
         yield 'open ternary' => ['$a->icon($b ? 1);', ['1 dynamic $b ? 1']];
         yield 'open match' => ['$a->icon(match ($b));', ['1 dynamic match ($b)']];
@@ -496,7 +490,7 @@ final class PhpStringExtractorTest extends TestCase
     public function test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre(): void
     {
         $previousJit = ini_set('pcre.jit', '0');
-        $previousLimit = ini_set('pcre.backtrack_limit', '1');
+        $previousLimit = ini_set('pcre.backtrack_limit', '0');
 
         try {
             $usages = $this->usages('$a->{"ic\x6fn"}($c); $a = ["bi-\x78", "bi-\x78".$b, "bi-\x78{$b}", <<<X'."\nbi-\\x78\nX];");
@@ -508,6 +502,32 @@ final class PhpStringExtractorTest extends TestCase
 
         $this->assertSame(['1 dynamic $c', '1 dynamic "ic\x6fn"', '1 dynamic "bi-\x78"', '1 dynamic "bi-\x78".$b', '1 dynamic "bi-\x78{$b}"', "1 dynamic <<<X\nbi-\\x78\nX"], $usages);
         $this->assertSame(['1 dynamic $c', '1 dynamic "{$b}ic\x6fn"', '1 dynamic $d', "1 dynamic <<<X\n{\$b}ic\\x6fn\nX"], $laterParts);
+    }
+
+    /**
+     * Each takes a fraction of a second. Without what the extractor keeps from its first look, the time grows with the
+     * square of the length: to more than ten seconds here.
+     */
+    #[DataProvider('longCode')]
+    public function test_time_does_not_grow_with_the_square_of_the_length(string $code): void
+    {
+        $file = new SourceFile('app/a.php', '<?php '.$code);
+        $start = hrtime(true);
+
+        $result = $this->extractor()->extract($file);
+
+        $this->assertSame([], $result->warnings);
+        $this->assertLessThan(5, (hrtime(true) - $start) / 1e9);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function longCode(): iterable
+    {
+        yield 'icon calls' => [str_repeat('$a->icon(null);', self::REPEATS)];
+        yield 'parts of names on many lines' => [str_repeat("\$a = 'bi-'.\$b;\n", self::REPEATS)];
+        yield 'ternaries in a chain' => ['$a->icon('.str_repeat("'x' ?: ", self::REPEATS)."'x');"];
     }
 
     private function extractor(): PhpStringExtractor

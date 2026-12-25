@@ -19,4 +19,12 @@ final class IconshedServiceProviderTest extends TestCase
         );
         $this->assertSame(['local'], config('iconshed.download.environments'));
     }
+
+    public function test_config_can_be_published(): void
+    {
+        $paths = IconshedServiceProvider::pathsToPublish(IconshedServiceProvider::class, 'iconshed-config');
+
+        $this->assertSame([config_path('iconshed.php')], array_values($paths));
+        $this->assertFileEquals(__DIR__.'/../config/iconshed.php', (string) array_key_first($paths));
+    }
 }

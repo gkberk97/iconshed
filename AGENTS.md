@@ -36,7 +36,7 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - `final` classes by default; `readonly` value objects for results; no mutable static state.
 - Constructor injection; no facades or global helpers inside `src/Core/`.
 - Full parameter, property and return types; no `mixed` without a reason in a comment.
-- `composer check` runs every local check: Composer file, Pint, PHPStan/Larastan, architecture rules, dependencies and tests. It must pass before a push and in CI. `composer format` fixes the formatting; `composer hooks` runs the check before each push.
+- `composer check` runs every local check: Composer file, Pint, PHPStan/Larastan, architecture rules, dependencies and tests. It must pass before a push and in CI. `composer format` fixes the formatting; `composer hooks` installs a Git hook that runs the check before each push.
 - `tests/EndToEnd/install.sh` installs the last commit into a new Laravel application. It needs the network, so it runs in CI and not in `composer check`. Run it after changing `composer.json`, `.gitattributes`, the service provider or the config.
 - Do not add a PHPStan baseline. Architecture rules live in `tests/Architecture/`; change them only with a card or ADR.
 - Names say what they do (`PhpStringExtractor`, not `Helper`). Comments explain why, not what.
@@ -44,7 +44,7 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - Use enums instead of groups of boolean flags. Name constants; no magic values.
 - Size limits: function body 40 lines, 4 parameters, 3 levels of nesting, 300 lines per file (tests excluded). Split when exceeded. `SizeLimitsRule` enforces this for `src/`.
 - No dead code, no commented-out code. A `TODO` names its card: `TODO(S-101): ...`.
-- Any exception to these rules, including a PHPStan ignore, has the narrowest scope and a comment: `// standards-exception(<rule>): <reason>, <card or ADR>`.
+- Any exception to these rules has the narrowest scope and a comment: `// standards-exception(<rule>): <reason>, <card or ADR>`. A PHPStan ignore names its reason where PHPStan looks for it: `// @phpstan-ignore <identifier> (<reason>, <card or ADR>)`.
 
 ### Errors
 
@@ -68,7 +68,7 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - Never weaken, skip or delete a test to make a build pass.
 - Never report a check as passed unless it was run.
 - Compare a change to the scanner on the 60 projects of [S-103](docs/sprints/S-103-php-string-extractor.md) before and after, and name in the pull request what changed. The list and the script come into the repository with [S-107](docs/sprints/S-107-corpus-tests.md); until then the owner has them.
-- CI matrix: PHP 8.2-8.4 × Laravel 11-13 on Ubuntu, plus at least one Windows job.
+- CI matrix: PHP 8.2-8.4 × Laravel 11-13 on Ubuntu, PHP 8.5 and 8.6 with Laravel 13, plus at least one Windows job.
 
 ## Environment
 
@@ -80,7 +80,7 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - Conventional Commits, lowercase, no scope: `feat: add php string extractor`.
 - Commits are authored by the owner's identity configured in git. Do not add AI attribution lines (`Co-Authored-By`, `Generated with ...`) to commits or PR descriptions.
 - One branch and one PR per card, named after it: `s-101-extractor-contract`. Aim for at most 400 changed lines.
-- Merge a pull request only with the owner's approval, when the check `CI passed` is green and CodeRabbit has approved the latest commit ([ADR-0006](docs/adr/0006-protected-main-branch.md)). A local pass does not replace CI: it covers one PHP version and the newest packages.
+- Merge a pull request only with the owner's approval, when the check `CI passed` is green and CodeRabbit has approved the latest commit ([ADR-0006](docs/adr/0006-protected-main-branch.md)). A local pass does not replace CI: it covers one PHP version and one set of package versions.
 - CodeRabbit does not start on its own in this repository. Finish the independent review, push every fix, then comment `@coderabbitai review` on the pull request. Reviews are limited (one an hour on 2026-12-20): if the limit is reached, wait instead of asking again.
 - Read the whole CodeRabbit review, not only the inline comments, and also its summary comment: it holds the architecture findings and says when the approval is withheld. Check each finding against the code. Fix the valid ones. Answer the others with the reason. Mention `@coderabbitai` in every answer, since it does not process one without it, and read its reply. The agent may resolve a thread when CodeRabbit has withdrawn the finding or accepted the reason; threads without agreement are left for the owner. An open thread blocks the merge.
 - **What a review finding needs,** from any reviewer: a missed form names one of the 60 projects that has it. Until their list is in the repository (S-107), a local reviewer gives an input instead, and the agent looks for it in the 60 projects. A form from another real project or from official documentation becomes a known limit, not code (ADR-0007), and a form without such a source is no finding. Security problems and crashes always count, and so do wrong results in the 60 projects.

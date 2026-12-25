@@ -81,7 +81,7 @@ final readonly class FilesystemSourceReader implements SourceReader
         }
 
         return new ScanWarning($path, match ($opened) {
-            OpenedFile::Outside => 'The file is a symbolic link to outside the project and was not scanned.',
+            OpenedFile::Outside => 'The file is a symbolic link to outside the project and was not scanned. Replace it with a copy, or check its icons by hand.',
             OpenedFile::NotRegular => 'The file is not a regular file, such as a pipe, a device or a directory, and was skipped. Replace it with a PHP file, or leave its folder out of the scanned paths.',
             OpenedFile::Changed => 'The file changed during the scan and was skipped. Run the scan again.',
             default => self::UNREADABLE,

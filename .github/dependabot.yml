@@ -3,6 +3,7 @@ version: 2
 updates:
   # Actions are pinned to a commit hash, so nothing else updates them.
   # Composer packages need no entry: there is no lock file, and CI installs the newest allowed versions.
+  # Outside CI "policy.cooldown" in composer.json holds a new release back for two days (Composer 2.11).
   - package-ecosystem: github-actions
     directory: /
     schedule:

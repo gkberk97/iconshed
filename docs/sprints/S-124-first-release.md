@@ -2,7 +2,7 @@
 
 **Goal:** somebody who does not know the project can install the package, understand its results and report a problem.
 
-Settles F-23 of the [known findings](../known-findings.md).
+Settles F-18 and F-23 of the [known findings](../known-findings.md).
 
 ## Scope
 
@@ -38,4 +38,5 @@ All cards of the first release in the [sprint README](README.md).
 ## Open questions
 
 - Does the release support PHP 8.2? Its security support [ends on 2026-12-31](https://www.php.net/supported-versions.php). Proposal: yes, as long as it costs only the CI jobs, because Laravel 11 and 12 run on it.
+- CI installs new Composer packages on the day they appear (F-18). Is that acceptable while it holds no secrets? Proposal: yes.
 - What comes after the release? The owner decides then whether `sync` follows, and in which form.
