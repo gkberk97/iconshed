@@ -27,8 +27,8 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - **No code for rare forms.** A form that occurs in none of the 60 measured projects gets no code of its own (ADR-0007). It becomes a known limit in the README.
 - **Core vs. adapter.** `src/Core/` holds scanning and the comparison with the icon sets, with no `Illuminate\*` dependency, so the logic stays portable. `src/Laravel/` holds the service provider, the config, the access to blade-icons and the Artisan commands.
 - **Language-neutral data in `spec/`:** the prefixes of seven icon sets, and a draft of the lock file schema that waits for `sync`.
-- **Read only.** The code of the first release makes no network request, and writes and deletes no file. For `sync` the safety rules of the first design hold until the owner changes them: production code makes no HTTP request unless the user enables it in the config, nothing is deleted that iconshed did not write, and `--prune` deletes nothing while a dynamic usage is unresolved without an allowlist, or without a terminal unless `--force` is given.
-- **One bad file never stops a run.** Unreadable or malformed files become warnings with file and line.
+- **Read only.** The code of the first release makes no network request, and writes and deletes no file. For `sync` these safety rules hold until the owner changes them: production code makes no HTTP request unless the user enables it in the config, nothing is deleted that iconshed did not write, and `--prune` deletes nothing while a dynamic usage is unresolved without an allowlist, while a file could not be scanned completely, or without a terminal unless `--force` is given.
+- **One bad file never stops a run.** Unreadable or malformed files become warnings with the file and, where there is one, the line.
 
 ## Code standards (PHP)
 

@@ -75,12 +75,12 @@ GitHub Actions adımı tek satırdır: `- run: php artisan icons:check`.
 | Kırık ad | Set kurulu, sette bu ikon yok ve bu kesin | 1 ile çıkar |
 | Şüpheli ad | Sette bu ikon yok ama kesin değil: `.=` ile tamamlanıyor veya `'bi-weekly'` gibi ikon olmayan bir dize olabilir | listeler (**öneri**, S-123) |
 | Dinamik kullanım | İkon var ama adı koddan okunamıyor: `->icon($icon)` | listeler, `--strict` ile 1 |
-| Tam taranamayan dosya | Dosyada bilinmeyen ikonlar olabilir | uyarır, `--strict` ile 1 (**öneri**, S-123) |
+| Eksik tarama | Tam taranamayan bir dosya, klasör veya yolda bilinmeyen ikonlar olabilir | uyarır, `--strict` ile 1 (**öneri**, S-123) |
 | Kullanılmayan paket | Paketi yalnızca proje istiyor ve öneklerinden hiçbiri bir metin dosyasında geçmiyor (**öneri**, S-122) | hata vermez (**öneri**, S-123) |
 
 - **Çıkış kodu** 0 veya 1’dir.
 - **“Kırık” yalnızca kesinse denir.** İlk sürüm hiçbir şey silmediği için yanlış alarm, kaçan bir ikondan daha zararlıdır. Hangi durumun kesin sayılacağı öneridir (S-123).
-- **Kabul edilenler:** Proje, kaçınamadığı bir adı veya dinamik kullanımı config’te kabul edebilir (**öneri**, S-123).
+- **Kabul edilenler:** Proje, kaçınamadığı bir adı, dinamik kullanımı veya tam taranamayan yolu config’te kabul edebilir (**öneri**, S-123).
 - Komutların kendi kodu ağa çıkmaz, dosya yazmaz ve silmez. Ama uygulamanın ikon setleri yüklenirken başka paketlerin kodu da çalışır: blade-icons, bir Laravel diskinde duran setin klasörünü o diske sorar; seti ekleyen paket bu klasörü oluşturabilir (S-121).
 
 ## Tarayıcı mimarisi

@@ -1,6 +1,6 @@
 # S-116: Mark warnings that mean an incomplete scan
 
-**Waits for `sync`.** The first release deletes nothing, so it does not need the whole list below. If the owner agrees to the proposal in [S-123](S-123-icons-check.md), it only has to tell a file that was not scanned completely from a harmless warning. Finding F-26 of the [known findings](../known-findings.md) proposes a simpler rule for deleting, which would leave less for this card. Git keeps the longer version of the card, last changed on 2026-12-24.
+**Waits for `sync`.** The first release deletes nothing, so it does not need the whole list below. If the owner agrees to the proposal in [S-123](S-123-icons-check.md), it only has to tell a warning that means an incomplete scan from a harmless one. Finding F-26 of the [known findings](../known-findings.md) proposes a simpler rule for deleting, which would leave less for this card. Git keeps the longer version of the card, last changed on 2026-12-24.
 
 **Goal:** a command can tell that a scan did not see all code, so that it never treats an icon as unused because of a file it could not read.
 
@@ -41,6 +41,6 @@ None.
 
 ## Open questions
 
-- How does a project accept a path that can never be scanned completely, such as a code template with `class {{ name }}`? Proposal: a config key for accepted paths. A new problem on such a path blocks again, and accepting a directory does not accept the files in it.
+- How does a project accept a path that can never be scanned completely, such as a code template with `class {{ name }}`? Proposal: the list in the config that S-123 plans, but with the kind of the problem beside the path. Then a new problem on such a path blocks again, and accepting a directory does not accept the files in it.
 - Does one name in `keep` or in an `icons:` annotation lift the block of all dynamic usages, as in the first design? Proposal: no, each protects only the names it lists, and each dynamic usage is accepted on its own, by an annotation next to it ([S-105](S-105-annotation-custom-extractors.md)). F-26 proposes a rule that needs no such block.
 - What does `sync` do after an incomplete scan? Proposal: it writes the icons it found and shows the warnings.

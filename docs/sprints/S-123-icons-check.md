@@ -13,7 +13,7 @@ Settles F-06 and F-07 of the [known findings](../known-findings.md). Decided by 
   - a tag is no other Blade component. `<x-icon-button />` can be one in a project whose own set has the prefix `icon`, as in the example of the blade-icons config.
 - **Doubtful, only listed:** every other name without an icon.
 - **`--strict`** also fails on dynamic usages.
-- One list in the config holds the names and dynamic usages that a project accepts. They are neither reported nor counted.
+- One list in the config holds what a project accepts: names, dynamic usages, and paths that cannot be scanned completely. They are neither reported nor counted.
 - The command uses the result and the escaped output of [S-122](S-122-icons-list.md), no network, and writes nothing.
 - The README shows the step for GitHub Actions.
 
@@ -35,6 +35,6 @@ Unit tests for broken, doubtful and accepted names and usages. Testbench tests f
 ## Open questions
 
 - Is the rule for a certain name right? It prefers a broken name that is only listed over a false alarm that stops CI.
-- How does a project name what it accepts? Proposal: a name as it stands, such as `bi-weekly`, and a dynamic usage by its file and expression, because lines move. The extractor cuts an expression after 200 bytes to save memory, so the comparison needs a hash of the whole one.
-- What does a file mean that could not be scanned completely, a scan that found no file, and a project without an icon set? Proposal: the first is listed and fails the check only with `--strict`; the second always fails, because nothing was checked; the third ends with 0 and says so. For the first, `ScanWarning` has to say whether the file was scanned completely, because a harmless warning, such as the one for a file that is not valid UTF-8, must not fail the check.
+- How does a project name what it accepts? Proposal: a name as it stands, such as `bi-weekly`, a path as the warning names it, and a dynamic usage by its file and expression, because lines move. The extractor cuts an expression after 200 bytes to save memory, so the comparison needs a hash of the whole one.
+- What does an incomplete scan mean ([S-116](S-116-incomplete-scan-warnings.md)), a scan without any file that an extractor reads, and a project without an icon set? Proposal: the first is listed and fails the check only with `--strict`; the second always fails, because nothing was checked; the third ends with 0 and says so. For the first, `ScanWarning` has to say whether it means an incomplete scan, because a harmless warning, such as the one for a file that is not valid UTF-8, must not fail the check.
 - Does an unused package fail the check? Proposal: no. It breaks nothing, and `icons:list` shows it.

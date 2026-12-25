@@ -9,7 +9,7 @@ Settles F-01 and F-19 of the [known findings](../known-findings.md).
 - The default of `paths` in `config/iconshed.php` is the whole project. A project can still name folders instead.
 - Left out by default, besides the folders of [ADR-0002](../adr/0002-excluded-directories.md): `public/`, `bootstrap/`, `tests/`, hidden folders and files directly in the root. An ADR extends ADR-0002.
 - `config/iconshed.php` is never read, also if `paths` names `config`: a name that the project accepts there holds the prefix of its set, whose package would then never be called unused.
-- An empty list, and a path without any PHP file or view, give a warning. Today `'paths' => []` ends without a sign, and `icons:check` would pass without having read a file.
+- An empty list, and a path without any file that an extractor reads, give a warning that means an incomplete scan ([S-116](S-116-incomplete-scan-warnings.md)). Today `'paths' => []` ends without a sign, and `icons:check` would pass without having read a file.
 - `api`, `download` and `keep` leave the config. They belong to downloading and deleting.
 - All keys stay flat. Laravel merges only the first level, so a nested key gets no default once a project has published the file.
 
