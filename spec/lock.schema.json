@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "iconshed lock file",
-    "description": "Schema of icons.lock.json. Shared by the PHP package and the future Rust crate.",
+    "description": "Schema of icons.lock.json. A draft that waits for the decision about sync.",
     "type": "object",
     "required": ["version", "source", "sets", "icons"],
     "additionalProperties": false,
