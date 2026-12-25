@@ -36,7 +36,7 @@ final class GitHookTest extends TestCase
             $this->markTestSkipped('Needs Git and a POSIX shell.');
         }
 
-        $this->assertSame([0, []], $this->execute('git init --quiet && git add .githooks'));
+        $this->assertSame([0, []], $this->execute('git init --quiet'));
     }
 
     protected function tearDown(): void
@@ -89,17 +89,16 @@ final class GitHookTest extends TestCase
         $this->assertSame([0, ['mine']], $this->execute('cat .git/hooks/pre-push.new'));
     }
 
-    public function test_names_the_hooks_that_stop_with_the_old_setting(): void
+    public function test_names_other_files_in_the_old_hook_folder(): void
     {
-        $this->execute('git config core.hooksPath .githooks && touch .githooks/commit-msg .githooks/pre-commit other');
+        $this->execute('touch .githooks/commit-msg .githooks/pre-commit && git add .githooks/commit-msg');
 
         $this->assertSame([0, [
-            'Git no longer runs hooks from ".githooks". To keep yours, move them to ".git/hooks":',
+            'Git does not run hooks from ".githooks". If one of these files is a hook of yours, move it to ".git/hooks":',
             '.githooks/commit-msg',
             '.githooks/pre-commit',
         ]], $this->execute($this->install));
         $this->assertHookIsACopy();
-        $this->assertSame([0, []], $this->execute($this->install));
     }
 
     #[DataProvider('hooksOfTheUser')]
@@ -130,12 +129,13 @@ final class GitHookTest extends TestCase
 
     public function test_leaves_a_hook_folder_of_the_user_alone(): void
     {
-        $this->execute('git config core.hooksPath mine');
+        $this->execute('git config core.hooksPath .githooks && git config --add core.hooksPath mine && touch .githooks/pre-commit');
 
         [$exitCode, $output] = $this->execute($this->install);
 
         $this->assertSame(1, $exitCode);
-        $this->assertStringContainsString('core.hooksPath', implode("\n", $output));
+        $this->assertStringContainsString('Git takes its hooks from "mine"', $output[0]);
+        $this->assertCount(1, $output);
         $this->assertSame([0, ['mine']], $this->execute('git config core.hooksPath'));
         $this->assertFileDoesNotExist($this->clone->root.'/.git/hooks/pre-push');
     }
