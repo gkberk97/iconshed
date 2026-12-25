@@ -1,4 +1,5 @@
 #!/bin/sh
 # Checks the working tree, so uncommitted changes count too. CI checks the commits.
-# "composer hooks" copies it into the clone. Skip it once with "git push --no-verify".
+# Skip it once with "git push --no-verify".
+# Copied by "composer hooks", which replaces every pre-push hook that has this line.
 exec composer check

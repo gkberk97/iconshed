@@ -29,7 +29,7 @@ final class GitHookTest extends TestCase
             $this->markTestSkipped('Needs Git and a POSIX shell.');
         }
 
-        $this->assertSame([0, []], $this->execute('git init --quiet && git add .githooks'));
+        $this->assertSame([0, []], $this->execute('git init --quiet'));
     }
 
     protected function tearDown(): void
@@ -56,13 +56,11 @@ final class GitHookTest extends TestCase
 
     public function test_replaces_an_older_version_of_the_hook(): void
     {
-        foreach (['check', 'test', 'lint'] as $script) {
-            $this->clone->write('.githooks/pre-push', "#!/bin/sh\nexec composer {$script}\n");
+        $this->execute('sh .githooks/install.sh && echo "echo new" >> .githooks/pre-push');
 
-            $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+        $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
 
-            $this->assertHookIsACopy();
-        }
+        $this->assertHookIsACopy();
     }
 
     #[DataProvider('hooksOfTheUser')]
@@ -77,6 +75,7 @@ final class GitHookTest extends TestCase
         $this->assertStringContainsString('There is another hook in ".git/hooks/pre-push"', $output[0]);
         $this->assertCount(1, $output);
         $this->assertSame($hook, $this->execute('ls -l .git/hooks/pre-push; cat .git/hooks/pre-push'));
+        $this->assertSame([0, ['.git/hooks']], $this->execute('git rev-parse --git-path hooks'));
     }
 
     /**
@@ -85,6 +84,8 @@ final class GitHookTest extends TestCase
     public static function hooksOfTheUser(): iterable
     {
         yield 'file' => ['echo "echo mine" > .git/hooks/pre-push'];
+        yield 'file whose content Git knows' => ['echo "echo mine" | tee mine > .git/hooks/pre-push && git add mine'];
+        yield 'file that the old setting switched off' => ['git config core.hooksPath .githooks && echo "echo mine" > .git/hooks/pre-push'];
         yield 'link whose target is missing' => ['ln -s /mnt/gone/pre-push .git/hooks/pre-push'];
     }
 
