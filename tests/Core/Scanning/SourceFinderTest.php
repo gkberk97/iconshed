@@ -104,6 +104,28 @@ final class SourceFinderTest extends TestCase
         $this->assertStringContainsString($reason, $found->warnings[0]->message);
     }
 
+    public function test_warnings_say_what_to_do(): void
+    {
+        $this->project->write('project/app/Menu.php');
+        $this->project->write('project/vendor/acme/a.php');
+        $this->project->write('project/gone.php');
+        $this->project->write('outside/Menu.php');
+        $this->project->link('project/gone.php', 'project/app/Broken.php');
+        $this->project->link('project/app', 'project/app/Linked');
+        $this->project->link('outside/Menu.php', 'project/app/Outside.php');
+        unlink($this->project->root.'/project/gone.php');
+
+        $found = (new SourceFinder)->find($this->project->root.'/project', ['Modules', 'app', 'vendor']);
+
+        $this->assertSame([
+            'Modules' => 'The configured path does not exist or is not a regular file or directory. Check its spelling and permissions, or remove it from the scanned paths.',
+            'app/Broken.php' => 'This is not a readable file or directory and was skipped. Check its permissions and, for a link, its target, or leave its folder out of the scanned paths.',
+            'app/Linked' => 'The directory is a symbolic link and was not scanned. Make sure that the scanned paths contain its target. If the target is outside the project or in an excluded directory, check its icons by hand.',
+            'app/Outside.php' => 'The file is a symbolic link to outside the project and was not scanned. Replace it with a copy, or check its icons by hand.',
+            'vendor' => 'The configured path is in an excluded directory and was not scanned. Remove it from the scanned paths, or check its icons by hand.',
+        ], array_column($found->warnings, 'message', 'file'));
+    }
+
     public function test_lists_a_file_named_like_an_excluded_directory(): void
     {
         $this->project->write('app/node_modules');

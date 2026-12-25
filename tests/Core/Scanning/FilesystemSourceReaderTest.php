@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class FilesystemSourceReaderTest extends TestCase
 {
-    private const OUTSIDE = 'The file is a symbolic link to outside the project and was not scanned.';
+    private const OUTSIDE = 'The file is a symbolic link to outside the project and was not scanned. Replace it with a copy, or check its icons by hand.';
 
     private const CHANGED = 'The file changed during the scan and was skipped. Run the scan again.';
 

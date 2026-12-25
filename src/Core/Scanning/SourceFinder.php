@@ -99,14 +99,14 @@ final readonly class SourceFinder
 
             // Only directories are excluded: a file named "storage" is scanned, as it is when found by a walk.
             if (! is_file($root.'/'.$current) && $this->isExcluded($root, $current)) {
-                return $this->warn($current, 'The configured path is in an excluded directory.');
+                return $this->warn($current, 'The configured path is in an excluded directory and was not scanned. Remove it from the scanned paths, or check its icons by hand.');
             }
         }
 
         return match (true) {
             is_file($root.'/'.$current) => $this->findFile($root, $current),
             is_dir($root.'/'.$current) => $this->walk($root, $current),
-            default => $this->warn($current, 'The configured path does not exist or is not a regular file or directory.'),
+            default => $this->warn($current, 'The configured path does not exist or is not a regular file or directory. Check its spelling and permissions, or remove it from the scanned paths.'),
         };
     }
 
@@ -135,7 +135,7 @@ final readonly class SourceFinder
                 $this->isLinkedDirectory($root, $path) => $this->warnAboutLink($path),
                 is_dir($root.'/'.$path) => $this->walk($root, $path),
                 // No access to the entry, a broken link, or a pipe that would block the scan.
-                default => $this->warn($path, 'This is not a readable file or directory and was skipped.'),
+                default => $this->warn($path, 'This is not a readable file or directory and was skipped. Check its permissions and, for a link, its target, or leave its folder out of the scanned paths.'),
             };
 
             array_push($files, ...$found->files);
@@ -154,7 +154,7 @@ final readonly class SourceFinder
         }
 
         return $isOutside
-            ? $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned.')
+            ? $this->warn($path, 'The file is a symbolic link to outside the project and was not scanned. Replace it with a copy, or check its icons by hand.')
             : new FoundSources([$path], []);
     }
 
@@ -220,7 +220,7 @@ final readonly class SourceFinder
 
     private function warnAboutLink(string $path): FoundSources
     {
-        return $this->warn($path, 'The directory is a symbolic link and was not scanned.');
+        return $this->warn($path, 'The directory is a symbolic link and was not scanned. Make sure that the scanned paths contain its target. If the target is outside the project or in an excluded directory, check its icons by hand.');
     }
 
     private function warn(string $path, string $message): FoundSources
