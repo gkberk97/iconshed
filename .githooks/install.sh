@@ -1,10 +1,10 @@
 #!/bin/sh
-# Copies the hook into this clone. "composer hooks" runs it, also again after a change to the hook. It does so through a Git
-# alias, because Git for Windows brings a shell that only Git finds.
+# Copies the hook into this clone. "composer hooks" runs it, also again after a change to the hook. It does so through a
+# Git alias, because Git for Windows brings a shell that only Git finds.
 set -e
 
-# "composer hooks" used to set this instead. It always goes, also when the script stops below, because with it Git ignores
-# the user's own hooks.
+# "composer hooks" used to set this instead. It always goes, also when the script stops below, because with it Git
+# ignores the user's own hooks.
 git config --unset-all core.hooksPath '^\.githooks$' || true
 
 if folder=$(git config core.hooksPath); then
