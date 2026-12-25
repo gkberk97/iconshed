@@ -68,7 +68,7 @@ iconshed is an open-source Laravel package that finds the icons a project uses i
 - Never weaken, skip or delete a test to make a build pass.
 - Never report a check as passed unless it was run.
 - Compare a change to the scanner on the 60 projects of [S-103](docs/sprints/S-103-php-string-extractor.md) before and after, and name in the pull request what changed. The list and the script come into the repository with [S-107](docs/sprints/S-107-corpus-tests.md); until then the owner has them.
-- CI matrix: PHP 8.2-8.4 × Laravel 11-13 on Ubuntu, plus at least one Windows job.
+- CI matrix: PHP 8.2-8.4 × Laravel 11-13 on Ubuntu, PHP 8.5 and 8.6 with Laravel 13, plus at least one Windows job.
 
 ## Environment
 

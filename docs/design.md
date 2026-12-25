@@ -135,7 +135,7 @@ Kartı henüz yapılmamış satırların ayrıntısı öneridir. Görünümler i
 
 İlk dört satırın ölçme yolu öneridir (S-107, S-124). Bugünkü PHP çıkarıcısı 1.000 PHP dosyasını (3,0 MB) iki ölçümde 508 ve 534 ms’de taradı; ortam ve ayrıntı [S-103](sprints/S-103-php-string-extractor.md)’tedir. Blade dosyaları henüz okunmuyor.
 
-**Test katmanları:** her yazım için birim testi; komutlar için Orchestra Testbench; paketin yeni bir Laravel uygulamasına kurulduğu test (`tests/EndToEnd/install.sh`); ölçülen projelerle, elle çalıştırılan karşılaştırma. **CI:** PHP 8.2-8.4, Laravel 11-13, Ubuntu ve bir Windows işi. PHP 8.5 ve 8.6’yı [S-117](sprints/S-117-small-fixes.md) ekler. Ölçüm kuralları [AGENTS.md](../AGENTS.md)’dedir.
+**Test katmanları:** her yazım için birim testi; komutlar için Orchestra Testbench; paketin yeni bir Laravel uygulamasına kurulduğu test (`tests/EndToEnd/install.sh`); ölçülen projelerle, elle çalıştırılan karşılaştırma. **CI:** Ubuntu’da PHP 8.2-8.4 ile Laravel 11-13, PHP 8.5 ve 8.6 ile Laravel 13; ayrıca bir Windows işi. Ölçüm kuralları [AGENTS.md](../AGENTS.md)’dedir.
 
 ## İlk sürümden sonra: `sync`
 

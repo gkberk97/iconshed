@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }}, Laravel ${{ matrix.laravel }}, ${{ matrix.stability }}, ${{ matrix.os }}
+    name: PHP ${{ matrix.php }}${{ matrix.thread-safe && ' (thread-safe)' || '' }}, Laravel ${{ matrix.laravel }}, ${{ matrix.stability }}, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -33,6 +33,16 @@ jobs:
             php: '8.4'
             laravel: '13'
             stability: prefer-stable
+          - os: ubuntu-latest
+            php: '8.5'
+            laravel: '13'
+            stability: prefer-stable
+          # Only a thread-safe build notices when SourceFinder no longer clears the realpath cache.
+          - os: ubuntu-latest
+            php: '8.6'
+            laravel: '13'
+            stability: prefer-stable
+            thread-safe: true
     defaults:
       run:
         shell: bash
@@ -45,6 +55,11 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: fileinfo, mbstring, pdo_sqlite
           coverage: none
+        env:
+          phpts: ${{ matrix.thread-safe && 'ts' || 'nts' }}
+      # setup-php takes a wrong value of "phpts" for a normal build and does not say so.
+      - if: matrix.thread-safe
+        run: php -v | grep -F '(ZTS)'
       # Laravel 11 has no release without known advisories, so Composer refuses to install it (ADR-0003).
       - if: matrix.laravel == '11'
         run: >-
