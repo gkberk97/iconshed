@@ -108,6 +108,22 @@ final class ScannerTest extends TestCase
         );
     }
 
+    public function test_reader_does_not_load_a_huge_file(): void
+    {
+        $this->project->write('app/a.php');
+        $handle = fopen($this->project->root.'/app/a.php', 'r+b');
+        $this->assertIsResource($handle);
+        ftruncate($handle, 64 * 1024 * 1024);
+        fclose($handle);
+        memory_reset_peak_usage();
+        $before = memory_get_peak_usage();
+
+        $result = (new FilesystemSourceReader)->read($this->project->root, 'app/a.php');
+
+        $this->assertInstanceOf(ScanWarning::class, $result);
+        $this->assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
     #[RequiresFunction('posix_mkfifo')]
     public function test_reader_skips_a_named_pipe_without_waiting(): void
     {
