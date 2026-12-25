@@ -84,6 +84,7 @@ final class DocumentationTest extends TestCase
         yield 'escaped character between brackets' => ['README.md', '[x]\\`(gone.md)'];
         yield 'code between brackets' => ['README.md', '[x]`a`(gone.md)'];
         yield 'README next to the ADRs' => ['docs/adr/README.md', '# Decisions'];
+        yield 'made-up card in the tests of the documentation' => ['tests/Docs/CheckerTest.php', '<?php // S-999'];
         yield 'rejected ADR' => ['docs/adr/0003-no.md', "# ADR-0003: No\n\n- **Status:** rejected\n- **Date:** 2026-12-20\n"];
     }
 
@@ -106,7 +107,13 @@ final class DocumentationTest extends TestCase
         yield 'broken link after an escaped backslash' => ['README.md', '\\\\\\\\`safe` [x](gone.md) `tail`', 'README.md: the link to gone.md is broken.'];
         yield 'supersession without a link' => ['docs/adr/0003-newer.md', "# ADR-0003: Newer\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** ADR-0002\n", 'docs/adr/0002-new.md: the status must be "superseded by ADR-0003".'];
         yield 'unknown card in code' => ['src/Code.php', '<?php // TODO(S-999): finish', 'src/Code.php: S-999 does not exist.'];
+        yield 'unknown card in a test' => ['tests/CodeTest.php', '<?php // S-999', 'tests/CodeTest.php: S-999 does not exist.'];
+        yield 'unknown card in a script of the tests' => ['tests/run.sh', '# S-999', 'tests/run.sh: S-999 does not exist.'];
+        yield 'unknown card in a PHP file of the root' => ['tool.php', '<?php // S-999', 'tool.php: S-999 does not exist.'];
+        yield 'unknown card in the research' => ['research/README.md', 'S-999', 'research/README.md: S-999 does not exist.'];
+        yield 'unknown card in the data' => ['spec/data.json', '{"note": "S-999"}', 'spec/data.json: S-999 does not exist.'];
         yield 'unknown ADR' => ['README.md', 'See ADR-0009.', 'README.md: ADR-0009 does not exist.'];
+        yield 'unknown ADR in CI' => ['.github/dependabot.yml', '# ADR-0009', '.github/dependabot.yml: ADR-0009 does not exist.'];
         yield 'unlisted card' => ['docs/sprints/S-102-second.md', str_replace('S-101', 'S-102', self::CARD), 'docs/sprints/S-102-second.md: the sprint README does not list this card.'];
         yield 'different title' => ['docs/sprints/S-101-first.md', str_replace('First', 'Other', self::CARD), 'docs/sprints/S-101-first.md: the title differs from the sprint README.'];
         yield 'missing section' => ['docs/sprints/S-101-first.md', str_replace("## Tests\n", '', self::CARD), 'docs/sprints/S-101-first.md: the section "Tests" is missing.'];

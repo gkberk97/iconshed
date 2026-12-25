@@ -65,9 +65,15 @@ final readonly class DocumentationChecker
     private function unknownReferences(): array
     {
         $known = [...array_keys($this->cards()), ...array_map(static fn (int|string $number): string => "ADR-{$number}", array_keys($this->adrs()))];
+        $places = ['*.md', '*.php', '.coderabbit.yaml', '.github', 'config', 'docs', 'research', 'spec', 'src', 'tests'];
         $problems = [];
 
-        foreach ([...$this->files(['*.md', 'docs'], 'md'), ...$this->files(['src', 'config'], 'php')] as $path) {
+        foreach ($this->files($places) as $path) {
+            // The tests of this class name cards that do not exist.
+            if (str_starts_with($path, 'tests/Docs/')) {
+                continue;
+            }
+
             preg_match_all('/\b(?:S-\d{3}|ADR-\d{4})\b/', $this->read($path), $matches);
 
             foreach (array_diff(array_unique($matches[0]), $known) as $reference) {
@@ -250,16 +256,16 @@ final readonly class DocumentationChecker
     }
 
     /**
-     * @param  list<string>  $places  Directories, or "*.md" for the files in the root.
+     * @param  list<string>  $places  Directories, or files in the root, such as "*.md".
      * @return list<string> Sorted paths relative to the root.
      */
-    private function files(array $places, string $extension): array
+    private function files(array $places, string $extension = '*'): array
     {
         $paths = [];
 
         foreach ($places as $place) {
             foreach ($this->expand($this->root.'/'.$place) as $file) {
-                if (str_ends_with($file, ".{$extension}")) {
+                if ($extension === '*' || str_ends_with($file, ".{$extension}")) {
                     $paths[] = substr($file, strlen($this->root) + 1);
                 }
             }
