@@ -23,7 +23,7 @@ final readonly class MemoryBudget
     public function hasRoomFor(int $bytes): bool
     {
         // Not positive means no limit.
-        $limits = array_filter([$this->limitBytes ?? 0, ini_parse_quantity(ini_get('memory_limit'))], static fn (int $limit): bool => $limit > 0);
+        $limits = array_filter([$this->limitBytes ?? 0, $this->readLimitOfPhp()], static fn (int $limit): bool => $limit > 0);
         $limit = $limits === [] ? null : min($limits);
 
         if ($limit === null || $this->fits($bytes, $limit)) {
@@ -34,6 +34,22 @@ final readonly class MemoryBudget
         gc_mem_caches();
 
         return $this->fits($bytes, $limit);
+    }
+
+    /**
+     * PHP also runs with a value such as "1.5G", which it takes as "1G". Reading it gives a warning, which must not stop
+     * the scan where warnings become exceptions; "@" does not keep it from an error handler.
+     */
+    private function readLimitOfPhp(): int
+    {
+        // standards-exception(no early abstraction): one helper for the four copies of this handler is proposed, S-118
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return ini_parse_quantity(ini_get('memory_limit'));
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

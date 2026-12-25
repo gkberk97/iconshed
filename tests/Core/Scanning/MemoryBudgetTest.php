@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Iconshed\Tests\Core\Scanning;
 
+use ErrorException;
 use Iconshed\Core\Scanning\MemoryBudget;
 use PHPUnit\Framework\TestCase;
 
@@ -56,6 +57,25 @@ final class MemoryBudgetTest extends TestCase
             ini_set('memory_limit', '-1');
             $this->assertTrue($budget->hasRoomFor(1_100_000_000));
         } finally {
+            ini_set('memory_limit', $previous);
+        }
+    }
+
+    public function test_takes_a_limit_that_php_reads_with_a_warning(): void
+    {
+        // PHP takes it as "1G". Setting it gives the same warning as reading it.
+        $previous = ini_get('memory_limit');
+        @ini_set('memory_limit', '1.5G');
+        set_error_handler(static function (int $level, string $message): never {
+            throw new ErrorException($message, 0, $level);
+        });
+
+        try {
+            $this->assertSame('1.5G', ini_get('memory_limit'));
+            $this->assertTrue((new MemoryBudget)->hasRoomFor(500_000_000));
+            $this->assertFalse((new MemoryBudget)->hasRoomFor(1_100_000_000));
+        } finally {
+            restore_error_handler();
             ini_set('memory_limit', $previous);
         }
     }
