@@ -24,7 +24,6 @@ Two reviews on 2026-12-24 read the design, the cards, the code and the documents
 - **F-07 (high, [S-123](sprints/S-123-icons-check.md)): A project cannot accept a result.** About half of the research projects have dynamic usages, so with `--strict` one that cannot be avoided fails the check for good.
 - **F-08 (medium, [S-119](sprints/S-119-missed-php-forms.md)): A case of Filament's `Heroicon` counts as dynamic.** There are 25 in icon calls in 3 of the 60 projects, and `--strict` would fail on them.
 - **F-09 (low, [S-122](sprints/S-122-icons-list.md)): Results hold raw text of the scanned files.** File names and expressions can contain line breaks and control characters, and GitHub Actions reads `::error::` at the start of a line and `##[error]` anywhere in a line as a command.
-- **F-10 (medium, [S-117](sprints/S-117-small-fixes.md)): `memory_limit=1.5G` stops every scan.** PHP runs with this value, but `ini_parse_quantity()` in `MemoryBudget` warns about it, and Laravel turns the warning into an exception.
 
 ## First release: size of the scanner
 
@@ -35,25 +34,15 @@ Two reviews on 2026-12-24 read the design, the cards, the code and the documents
 ## First release: tests and CI
 
 - **F-15 (medium, [S-107](sprints/S-107-corpus-tests.md)): The 60 projects are not recorded here.** Nearly every number about the scanner rests on them, but the repository has neither their list with commits nor the script that reads them.
-- **F-16 (medium, [S-117](sprints/S-117-small-fixes.md)): Tests and CI overlook some faults.**
-  - `test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre` fails in the official images of PHP 8.2 and 8.3.
-  - PHP 8.5 and 8.6 run in no job, although `composer.json` allows both. Only a thread-safe build notices when `SourceFinder` no longer clears the realpath cache.
-  - PHPUnit passes when `src/` raises a deprecation or a notice, or prints something.
-  - Three exemptions in `composer-dependency-analyser.php` are meant for `tests/` but also hold for `src/`.
-  - Two tests fail when PHPUnit runs as root, and two others when the temporary directory lies behind a link.
-  - No test covers the 512 KB bound of the reader, a project in `/`, the time for nested code, and publishing the config on Laravel 11. In 14 places of the extractor a change that hides an icon or stops the scan passes all tests ([S-118](sprints/S-118-simpler-php-extractor.md)).
-  - Eight data sets in `brokenFiles()` test code that was removed on 2026-12-23.
-  - Nothing checks the rules of `AGENTS.md` on network, clock, static state and reasons for PHPStan ignores.
-- **F-17 (low, [S-117](sprints/S-117-small-fixes.md)): CI downloads every package in every run.** Four of the eight failed runs were refused downloads (HTTP 429), all within 15 minutes, and no job has a time limit.
-- **F-18 (low, [S-117](sprints/S-117-small-fixes.md)): New Composer packages are installed on the day they appear.** Dependabot waits seven days for Actions, but nothing waits for the Composer packages that run in every check.
+- **F-16 (medium, [S-118](sprints/S-118-simpler-php-extractor.md)): Tests overlook some faults of the scanner.** In 14 places of the extractor a change that hides an icon or stops the scan passes all tests. The card names them. Where a class silences PHP's warnings, its own deprecations and notices pass too.
+- **F-18 (low, [S-124](sprints/S-124-first-release.md)): CI and the installation test install new Composer packages on the day they appear.** Elsewhere Composer waits two days. With that wait at least one job of CI would have failed at 23 of 40 moments between 15 and 25 December 2026: right after a security fix, no version is both safe and old enough.
 
 ## First release: package, documents and release
 
 - **F-19 (low, [S-120](sprints/S-120-scanned-folders.md)): The config has settings that this release does not need.** `api`, `download` and `keep` belong to downloading and deleting. A nested key also gets no default once a project has published the file, because Laravel merges only the first level.
-- **F-22 (low, [S-117](sprints/S-117-small-fixes.md) and [S-118](sprints/S-118-simpler-php-extractor.md)): Three rules of the project are not followed everywhere.**
-  - Six warnings do not say what to do: five of `SourceFinder` and one of `FilesystemSourceReader`.
-  - 29 of 104 methods do not start with a verb, and seven that return a bool lack `is`, `has`, `can` or `should`.
-  - The documentation test looks for unknown cards and ADRs only in the Markdown files of the root, `docs/`, `src/` and `config/`. S-103 mixes its rules with their history, so that they are hard to find.
+- **F-22 (low, [S-118](sprints/S-118-simpler-php-extractor.md)): Two rules of the project are not followed everywhere.**
+  - 29 methods do not start with a verb, and seven that return a bool lack `is`, `has`, `can` or `should`.
+  - S-103 mixes its rules with their history, so that they are hard to find.
 - **F-23 (medium, [S-124](sprints/S-124-first-release.md)): Steps before the first tag.** Version tags, releases and reports of security problems have no settings yet, and nothing makes sure that the installation test ran on the commit that gets the tag. Decided: only the owner creates version tags.
 
 ## With `sync`

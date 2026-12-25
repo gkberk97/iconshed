@@ -2,7 +2,7 @@
 
 **Goal:** the PHP extractor holds only the rules that real projects need, before views and commands build on it.
 
-Settles F-11, F-12 and F-13 of the [known findings](../known-findings.md), the 14 places of F-16, and the points of F-22 about method names and about S-103.
+Settles F-11, F-12, F-13 and F-16 of the [known findings](../known-findings.md), and the points of F-22 about method names and about S-103.
 
 ## Scope
 
@@ -32,4 +32,5 @@ S-107.
 ## Open questions
 
 - Our own reading of the tokens, or nikic/php-parser? Proposal: our own. The parser gives the same results in the 60 projects, but takes two to three times the memory for dense files. It would be a new package for few projects: 56 of the 60 already have it through `laravel/tinker`.
-- 29 of 104 methods do not start with a verb, as `AGENTS.md` asks. Proposal: allow a name such as `lineAt()` for a method that only returns something, and give the seven methods that return a bool `is`, `has`, `can` or `should`.
+- 29 methods do not start with a verb, as `AGENTS.md` asks. Proposal: allow a name such as `lineAt()` for a method that only returns something, and give the seven methods that return a bool `is`, `has`, `can` or `should`.
+- Four classes silence PHP's warnings with the same handler: `SourceFinder`, `FilesystemSourceReader`, `PhpStringExtractor` and `MemoryBudget`. Proposal: one helper, since `AGENTS.md` asks for it at the third repetition. The handler also hides deprecations and notices of our own code from the tests (F-16).

@@ -2,7 +2,7 @@
 
 **Goal:** the tests and CI are a reliable base before the extractor changes.
 
-Settles F-10, F-17 and F-18 of the [known findings](../known-findings.md), F-16 without the 14 places that [S-118](S-118-simpler-php-extractor.md) covers, and the points of F-22 about warnings and the documentation test. The findings hold the evidence.
+Approved by the owner on 2026-12-25. Settles F-10 and F-17 of the [known findings](../known-findings.md), F-16 without the two points that [S-118](S-118-simpler-php-extractor.md) covers, F-18 except for CI and the installation test ([S-124](S-124-first-release.md)), and the points of F-22 about warnings and the documentation test. The evidence stands in the [list before this card](https://github.com/gkberk97/iconshed/blob/f099082ade181bbd08e2feb7de5118fad50b5b14/docs/known-findings.md).
 
 ## Scope
 
@@ -13,24 +13,24 @@ Scanner:
 
 Tests:
 
-- Output, deprecations and notices from `src/` fail the run. In `phpunit.xml.dist`: `beStrictAboutOutputDuringTests`, `failOnDeprecation` and `failOnNotice`, and `ignoreIndirectDeprecations` on `<source>`.
+- Output, deprecations and notices from `src/` fail the run. In `phpunit.xml.dist`: `beStrictAboutOutputDuringTests`, `failOnDeprecation` and `failOnNotice`, and `ignoreIndirectDeprecations` on `<source>`. In tests that start Laravel, which handles deprecations before PHPUnit sees them, a service provider of the tests turns those of `src/` into exceptions. Where a class silences PHP's warnings itself, its own deprecations and notices stay hidden (S-118).
 - `test_reports_a_string_whose_escapes_exceed_the_limits_of_pcre` uses the limit `0`, so that it also passes in the official images of PHP 8.2 and 8.3.
 - New tests: the 512 KB bound of the reader, a project in `/`, publishing the config, and the time for nested code.
-- The tests pass with a temporary directory behind a link. The two tests that take away a permission are skipped for root.
+- The tests pass with a temporary directory behind a link, and on PHP 8.6, which words a JSON error differently. The two tests that take away a permission are skipped for root, and the test of the Git hook without Git.
 - The eight data sets in `brokenFiles()` with `class` or `import` in their name go. They test code that was removed on 2026-12-23.
 - The exemptions for `orchestra/testbench-core`, `nikic/php-parser` and `ext-posix` in `composer-dependency-analyser.php` hold for `tests/` only.
-- A test beside `CoreIndependenceTest` finds network, clock, environment, output and static state in `src/Core/`. PHPStan reports an ignore without a reason.
-- `DocumentationTest` also looks for unknown cards and ADRs in `tests/`, `.github/`, `research/`, `spec/` and the PHP files of the root. `tests/Docs/` stays out, because its cases hold made-up numbers.
+- A test beside `CoreIndependenceTest` finds network, clock, environment, output, static state and included code in `src/Core/`. PHPStan reports an ignore without a reason.
+- `DocumentationTest` also looks for unknown cards and ADRs in `tests/`, `.github/`, `research/`, `spec/`, `.coderabbit.yaml` and the PHP files of the root. `tests/Docs/` stays out, because its cases hold made-up numbers.
 
 Local checks:
 
-- `composer hooks` copies `pre-push` into the hook folder of the clone, instead of setting `core.hooksPath` to `.githooks/`. [S-109](S-109-static-analysis.md) describes it.
+- `composer hooks` copies `pre-push` into the hook folder of the clone, instead of setting `core.hooksPath` to `.githooks/`. Another `pre-push` hook stays as it is. [S-109](S-109-static-analysis.md) describes it.
 
 CI:
 
-- Two more jobs in the matrix, both on Ubuntu with Laravel 13 and `prefer-stable`: PHP 8.5, which the owner asked for on 2026-12-21, and PHP 8.6 as a thread-safe build. `AGENTS.md` and the design then name them. They are `include` entries of the `tests` job, which `CI passed` already needs. Check first in the documentation of `shivammathur/setup-php` that the pinned version installs both.
-- A cache for Composer's downloads, and a time limit for every job.
-- `policy.cooldown` with two days in `composer.json`. It needs Composer 2.11 and makes `composer update` wait before it installs a new release.
+- Two more jobs in the matrix, both on Ubuntu with Laravel 13 and `prefer-stable`: PHP 8.5, which the owner asked for on 2026-12-21, and PHP 8.6 as a thread-safe build. `AGENTS.md` and the design then name them. They are `include` entries of the `tests` job, which `CI passed` already needs. The pinned version of `shivammathur/setup-php` installs both. Its log does not tell a thread-safe build from a normal one, so that job checks it.
+- A cache for Composer's downloads, and a time limit for every job. Each job keeps its own archives, because most jobs need a set of their own, and saves them even when its tests fail.
+- `policy.cooldown` with two days in `composer.json`. It needs Composer 2.11 and makes `composer update` wait before it installs a new release. After a security fix this can leave nothing to install for up to two days: Composer refuses the versions with the problem, and the fix is still too new. The README names the way out. CI, which holds no secrets, switches the two days off. Replayed every six hours from 2026-12-15 to 2026-12-25 with the packages of that time, at least one job would have failed at 23 of 40 moments with the two days, and none without them.
 
 ## Acceptance criteria
 
@@ -49,5 +49,4 @@ None.
 
 ## Open questions
 
-- Is PHP 8.6 a supported version? `composer.json` allows it. Proposal: yes, as long as its job is green.
-- Is `actions/cache` acceptable as one more pinned action? Proposal: yes. GitHub maintains it, and Dependabot updates it like the others.
+Decided by the owner on 2026-12-25: PHP 8.6 is a supported version, and CI may use `actions/cache`. Not decided yet: that CI does not wait the two days. [S-124](S-124-first-release.md) asks.
