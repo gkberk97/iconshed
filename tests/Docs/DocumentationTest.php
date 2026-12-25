@@ -118,7 +118,7 @@ final class DocumentationTest extends TestCase
         yield 'ADR superseded twice' => ['docs/adr/0003-newer.md', "# ADR-0003: Newer\n\n- **Status:** accepted\n- **Date:** 2026-12-20\n- **Supersedes:** [ADR-0001](0001-old.md)\n", 'docs/adr/0001-old.md: the status must be "superseded by ADR-0003".'];
         yield 'two cards with one number' => ['docs/sprints/S-101-again.md', self::CARD, 'docs/sprints/S-101-again.md: another file has the same number.'];
         yield 'two ADRs with one number' => ['docs/adr/0001-again.md', self::ADR, 'docs/adr/0001-again.md: another file has the same number.'];
-        yield 'invalid JSON' => ['spec/data.json', '{', 'spec/data.json: invalid JSON, Syntax error.'];
+        yield 'invalid JSON' => ['spec/data.json', '{', 'spec/data.json: invalid JSON.'];
         yield 'untested Laravel version' => ['composer.json', '{"require": {"illuminate/support": "^11.0 || ^12.0 || ^13.0"}}', 'composer.json allows Laravel 11, 12, 13, but CI tests 11, 12.'];
     }
 }

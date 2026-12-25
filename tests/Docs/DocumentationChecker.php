@@ -192,8 +192,8 @@ final readonly class DocumentationChecker
         foreach ($this->files(['spec'], 'json') as $path) {
             try {
                 json_decode($this->read($path), flags: JSON_THROW_ON_ERROR);
-            } catch (JsonException $exception) {
-                $problems[] = "{$path}: invalid JSON, {$exception->getMessage()}.";
+            } catch (JsonException) {
+                $problems[] = "{$path}: invalid JSON.";
             }
         }
 
