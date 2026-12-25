@@ -10,19 +10,26 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The script behind "composer hooks", in a clone of its own.
+ * The command behind "composer hooks", in a clone of its own.
  */
 #[Group('tooling')]
 final class GitHookTest extends TestCase
 {
     private TemporaryProject $clone;
 
+    private string $install;
+
     protected function setUp(): void
     {
+        $repository = dirname(__DIR__, 2);
         $this->clone = new TemporaryProject;
 
+        /** @var array{scripts: array{hooks: string}} $composer */
+        $composer = json_decode((string) file_get_contents("{$repository}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
+        $this->install = $composer['scripts']['hooks'];
+
         foreach (['install.sh', 'pre-push'] as $file) {
-            $this->clone->write(".githooks/{$file}", (string) file_get_contents(dirname(__DIR__, 2)."/.githooks/{$file}"));
+            $this->clone->write(".githooks/{$file}", (string) file_get_contents("{$repository}/.githooks/{$file}"));
         }
 
         if ($this->execute('git --version')[0] !== 0) {
@@ -39,7 +46,7 @@ final class GitHookTest extends TestCase
 
     public function test_copies_the_hook_into_the_clone(): void
     {
-        $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+        $this->assertSame([0, []], $this->execute($this->install));
 
         $this->assertHookIsACopy();
     }
@@ -48,7 +55,7 @@ final class GitHookTest extends TestCase
     {
         $this->execute('git config core.hooksPath .githooks && ln -s ../../.githooks/pre-push .git/hooks/pre-push');
 
-        $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+        $this->assertSame([0, []], $this->execute($this->install));
 
         $this->assertHookIsACopy();
         $this->assertSame([0, ['.git/hooks']], $this->execute('git rev-parse --git-path hooks'));
@@ -56,9 +63,9 @@ final class GitHookTest extends TestCase
 
     public function test_replaces_an_older_version_of_the_hook(): void
     {
-        $this->execute('sh .githooks/install.sh && echo "echo new" >> .githooks/pre-push');
+        $this->execute($this->install.' && echo "echo new" >> .githooks/pre-push');
 
-        $this->assertSame([0, []], $this->execute('sh .githooks/install.sh'));
+        $this->assertSame([0, []], $this->execute($this->install));
 
         $this->assertHookIsACopy();
     }
@@ -69,7 +76,7 @@ final class GitHookTest extends TestCase
         $this->execute($create);
         $hook = $this->execute('ls -l .git/hooks/pre-push; cat .git/hooks/pre-push');
 
-        [$exitCode, $output] = $this->execute('sh .githooks/install.sh');
+        [$exitCode, $output] = $this->execute($this->install);
 
         $this->assertSame(1, $exitCode);
         $this->assertStringContainsString('There is another hook in ".git/hooks/pre-push"', $output[0]);
@@ -93,7 +100,7 @@ final class GitHookTest extends TestCase
     {
         $this->execute('git config core.hooksPath mine');
 
-        [$exitCode, $output] = $this->execute('sh .githooks/install.sh');
+        [$exitCode, $output] = $this->execute($this->install);
 
         $this->assertSame(1, $exitCode);
         $this->assertStringContainsString('core.hooksPath', implode("\n", $output));

@@ -59,7 +59,7 @@
             "@deps",
             "@test"
         ],
-        "hooks": "sh .githooks/install.sh"
+        "hooks": "git -c alias.install-hook=\"!sh .githooks/install.sh\" install-hook"
     },
     "config": {
         "sort-packages": true,
